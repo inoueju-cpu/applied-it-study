@@ -6,7 +6,7 @@
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>応用情報技術者試験 用語マスター Webアプリ</title>
+    <title>資格 用語マスター Webアプリ</title>
     <style>
         :root {
             --primary: #1f4e78;
@@ -947,13 +947,84 @@
             .action-bar { gap: 4px; }
             .btn { font-size: 0.76rem; padding: 10px 2px; gap: 2px; }
         }
+
+        /* ===== 試験・単元の切り替えパネル ===== */
+        .scope-panel {
+            grid-template-columns: 0.8fr 1.2fr;
+            gap: 10px;
+            margin-bottom: 12px;
+            padding: 0 2px;
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            box-shadow: none;
+        }
+        .unit-tag {
+            display: inline-block;
+            margin-top: 4px;
+            padding: 1px 8px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            line-height: 1.6;
+            color: var(--secondary);
+            background: rgba(47, 85, 151, 0.08);
+            border: 1px solid rgba(47, 85, 151, 0.25);
+            white-space: normal;
+        }
+        body.dark-mode .unit-tag {
+            color: #81a1c1;
+            background: rgba(129, 161, 193, 0.12);
+            border-color: rgba(129, 161, 193, 0.35);
+        }
+        .question-unit-tag { margin: 0 0 0 8px; vertical-align: middle; }
+        /* ===== 問題・解答エリア：枠なし・角丸なしで背景になじませる ===== */
+        .box,
+        .ans-box {
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 16px 4px;
+            margin-bottom: 0;
+        }
+        .box:not(.ans-box) {
+            border-bottom: 1px solid var(--border-color);
+        }
+        .ans-box { padding-top: 18px; margin-bottom: 20px; }
+        .mask-overlay,
+        .ans-box .box-body { border-radius: 0; }
+        .mask-overlay { background-color: var(--card-bg); }
+
+        /* 問題文の中で自動的に伏せた用語名 */
+        .auto-mask {
+            display: inline-block;
+            padding: 0 6px;
+            margin: 0 1px;
+            border-bottom: 2px solid var(--secondary);
+            color: var(--secondary);
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+        .masked-question { max-width: 100%; }
+        .auto-mask.revealed {
+            letter-spacing: normal;
+            color: var(--accent);
+            border-bottom-color: var(--accent);
+        }
+        body.dark-mode .auto-mask { color: #81a1c1; border-bottom-color: #81a1c1; }
+        body.dark-mode .auto-mask.revealed { color: #ff8b8b; border-bottom-color: #ff8b8b; }
+
+        .empty-scope-msg { font-size: 0.95rem; font-weight: normal; line-height: 1.8; color: var(--text-muted); }
     </style>
 </head>
 <body>
 
-    <script src="terms.js"></script>
+    <!-- 用語データ：試験ごとに1ファイル。試験を増やすときはここに1行追加し、sw.js にも追記 -->
+    <script src="terms-ap.js"></script>
+    <script src="terms-aws-saa.js"></script>
     <header>
-        <h1>📖 応用情報技術者試験 用語マスター Webアプリ</h1>
+        <h1 id="app-title">📖 用語マスター Webアプリ</h1>
     </header>
 
     <div class="nav-tabs">
@@ -964,6 +1035,18 @@
     </div>
 
     <div class="container">
+
+        <!-- ================= 📚 試験・単元の切り替え（全タブ共通） ================= -->
+        <div class="card-control-panel scope-panel">
+            <div>
+                <label for="book-select">📚 試験</label>
+                <select id="book-select" onchange="onBookChange()"></select>
+            </div>
+            <div>
+                <label for="unit-select">📂 単元</label>
+                <select id="unit-select" onchange="onUnitChange()"></select>
+            </div>
+        </div>
 
         <!-- ================= 🎯 暗記カードタブ ================= -->
         <div id="tab-card" class="tab-content active">
@@ -1029,7 +1112,7 @@
 
             <div class="box">
                 <div class="box-title">
-                    <span id="question-label">問題 (用語)</span>
+                    <span><span id="question-label">問題 (用語)</span><span id="question-unit" class="unit-tag question-unit-tag" style="display:none;"></span></span>
                     <button id="btn-speak-term" class="audio-btn" onclick="speakCurrentTermOnly()">🔊 読み上げ</button>
                 </div>
                 <div id="question-text" class="box-body">
@@ -1156,6 +1239,16 @@
                 </div>
                 <div class="setting-row" style="border-top: 1px solid var(--border-color); margin-top: 8px; padding-top: 12px;">
                     <div>
+                        <b>🙈 問題文の用語名を自動で伏せる</b>
+                        <div class="setting-desc">「要約／詳細説明／逆引きキーワード ➔ 用語」の出題で、問題文に答えの用語名が含まれていたら「〇〇」に置き換えます（正解表示で元に戻ります）</div>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="auto-mask-toggle" onchange="toggleAutoMask()">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div class="setting-row" style="border-top: 1px solid var(--border-color); margin-top: 8px; padding-top: 12px;">
+                    <div>
                         <b>🔊 音声読み上げの音量調整</b>
                         <div class="setting-desc">読み上げ音声の音量を調整します（現在: <span id="volume-val-display">100%</span>）</div>
                     </div>
@@ -1205,7 +1298,7 @@
                         <b>アプリバージョン</b>
                         <div class="setting-desc">用語データおよびシステムの更新状況</div>
                     </div>
-                    <span style="font-weight: bold; font-size: 1.0rem; color: var(--secondary);">ver 2.8.0 (全7項目表示対応モーダルパネル実装版)</span>
+                    <span style="font-weight: bold; font-size: 1.0rem; color: var(--secondary);">ver 3.1.0 (問題文の用語名 自動伏せ字対応版)</span>
                 </div>
             </div>
 
@@ -1227,10 +1320,114 @@
     </div>
 
     <script>
-        if (typeof TERMS_DATA === 'undefined') {
-            console.warn("terms.js が読み込めていません。同フォルダ内に terms.js があるか確認してください。");
-            window.TERMS_DATA = [];
+        // ===== 用語データの読み込み（試験ごとのファイル → 1つにまとめる） =====
+        // 学習記録（覚えた・あいまい・★）は「idOffset + id」の通し番号で保存。
+        // 応用情報は idOffset=0 なので、これまでの記録がそのまま引き継がれる。
+        const TERM_BOOK_LIST = (window.TERM_BOOKS || []).filter(b => b && Array.isArray(b.terms));
+        if (TERM_BOOK_LIST.length === 0) {
+            console.warn("用語データ(terms-*.js)が読み込めていません。同フォルダ内にファイルがあるか確認してください。");
         }
+        const UNCATEGORIZED_UNIT = "未分類";
+        const ALL_TERMS = [];
+        const usedUids = new Map();
+        TERM_BOOK_LIST.forEach(book => {
+            const offset = Number(book.idOffset) || 0;
+            book.terms.forEach(item => {
+                if (!item || typeof item.id !== "number") return;
+                item.localId = item.id;               // 画面に表示する番号（試験ごとの連番）
+                item.id = offset + item.localId;      // 内部で使う通し番号（記録の保存用）
+                item.bookKey = book.key;
+                if (!item.unit) item.unit = UNCATEGORIZED_UNIT;
+                if (usedUids.has(item.id)) {
+                    console.warn(`⚠️ IDが重複しています: ${book.name} ID.${item.localId}「${item.term}」と「${usedUids.get(item.id).term}」`);
+                }
+                usedUids.set(item.id, item);
+                ALL_TERMS.push(item);
+            });
+            // 単元の並び順：units の順 → units に無い単元を出現順で追加
+            const order = Array.isArray(book.units) ? [...book.units] : [];
+            book.terms.forEach(item => { if (item.unit && !order.includes(item.unit)) order.push(item.unit); });
+            book.unitOrder = order.filter(u => book.terms.some(t => t.unit === u) || (book.units || []).includes(u));
+        });
+
+        const SCOPE_BOOK_KEY = "AP_STUDY_SCOPE_BOOK";
+        const SCOPE_UNIT_KEY = "AP_STUDY_SCOPE_UNIT";
+        let currentBookKey = localStorage.getItem(SCOPE_BOOK_KEY) || (TERM_BOOK_LIST[0] && TERM_BOOK_LIST[0].key) || "";
+        if (!TERM_BOOK_LIST.some(b => b.key === currentBookKey) && TERM_BOOK_LIST[0]) currentBookKey = TERM_BOOK_LIST[0].key;
+        let currentUnit = localStorage.getItem(SCOPE_UNIT_KEY) || "all";
+
+        // 現在選択中の「試験 × 単元」に含まれる用語（アプリ全体はこの配列を対象に動く）
+        let TERMS_DATA = [];
+
+        function getCurrentBook() {
+            return TERM_BOOK_LIST.find(b => b.key === currentBookKey) || null;
+        }
+
+        function applyScope() {
+            const book = getCurrentBook();
+            if (!book) { TERMS_DATA = []; return; }
+            if (currentUnit !== "all" && !book.unitOrder.includes(currentUnit)) currentUnit = "all";
+            TERMS_DATA = book.terms.filter(t => typeof t.id === "number" && (currentUnit === "all" || t.unit === currentUnit));
+            // ヘッダーには「選択中の試験 ／ 単元」を表示
+            const bookLabel = book.fullName || book.name;
+            const unitLabel = currentUnit === "all" ? "" : ` ／ ${currentUnit}`;
+            const title = document.getElementById("app-title");
+            if (title) title.innerText = `📖 ${bookLabel}${unitLabel}`;
+            document.title = `${book.name}${unitLabel} | 用語マスター`;
+        }
+
+        function renderScopeSelectors() {
+            const bookSel = document.getElementById("book-select");
+            const unitSel = document.getElementById("unit-select");
+            if (!bookSel || !unitSel) return;
+            bookSel.innerHTML = TERM_BOOK_LIST.map(b =>
+                `<option value="${escapeHtml(b.key)}">${escapeHtml(b.name)}（${b.terms.length}語）</option>`).join("");
+            bookSel.value = currentBookKey;
+
+            const book = getCurrentBook();
+            if (!book) { unitSel.innerHTML = ""; return; }
+            const opts = [`<option value="all">すべての単元（${book.terms.length}語）</option>`];
+            book.unitOrder.forEach(u => {
+                const n = book.terms.filter(t => t.unit === u).length;
+                opts.push(`<option value="${escapeHtml(u)}">${escapeHtml(u)}（${n}語）</option>`);
+            });
+            unitSel.innerHTML = opts.join("");
+            unitSel.value = currentUnit;
+        }
+
+        function refreshAfterScopeChange() {
+            localStorage.setItem(SCOPE_BOOK_KEY, currentBookKey);
+            localStorage.setItem(SCOPE_UNIT_KEY, currentUnit);
+            applyScope();
+            renderScopeSelectors();
+            updateProgress();
+            renderMasterTable();
+            renderReviewTable();
+            onControlChange();
+        }
+
+        function onBookChange() {
+            stopContinuousReading();
+            currentBookKey = document.getElementById("book-select").value;
+            currentUnit = "all";
+            refreshAfterScopeChange();
+        }
+
+        function onUnitChange() {
+            stopContinuousReading();
+            currentUnit = document.getElementById("unit-select").value;
+            refreshAfterScopeChange();
+        }
+
+        function countInScope(idSet) {
+            return TERMS_DATA.reduce((n, item) => n + (idSet.has(item.id) ? 1 : 0), 0);
+        }
+
+        function findTermById(id) {
+            return usedUids.get(id) || null;
+        }
+
+        applyScope();
 
         const STAR_STORAGE_KEY = "AP_STUDY_STARRED_IDS";
         const MASTER_STORAGE_KEY = "AP_STUDY_MASTERED_IDS";
@@ -1248,6 +1445,8 @@
         let masteredIds = new Set(JSON.parse(localStorage.getItem(MASTER_STORAGE_KEY) || "[]"));
         let fuzzyIds = new Set(JSON.parse(localStorage.getItem(FUZZY_STORAGE_KEY) || "[]"));
         let isAutoSpeechEnabled = localStorage.getItem(AUTO_SPEECH_KEY) === "true";
+        const AUTO_MASK_KEY = "AP_STUDY_AUTO_MASK";
+        let isAutoMaskEnabled = localStorage.getItem(AUTO_MASK_KEY) !== "false";   // 初期値 ON
 
         let streakDays = parseInt(localStorage.getItem(STREAK_KEY) || "0", 10);
         let lastDate = localStorage.getItem(LAST_DATE_KEY) || "";
@@ -1280,6 +1479,8 @@
 
             const autoSpeechToggle = document.getElementById("auto-speech-toggle");
             if (autoSpeechToggle) autoSpeechToggle.checked = isAutoSpeechEnabled;
+            const autoMaskToggle = document.getElementById("auto-mask-toggle");
+            if (autoMaskToggle) autoMaskToggle.checked = isAutoMaskEnabled;
 
             const quotaInput = document.getElementById("daily-quota-input");
             if (quotaInput) quotaInput.value = dailyTargetQuota;
@@ -1293,10 +1494,12 @@
             checkStreakAndQuotaDate();
             updateStarBadge();
             updateProgress();
-            if (TERMS_DATA.length > 0) {
-                nextCard(false);
+            renderScopeSelectors();
+            applyScope();
+            if (TERM_BOOK_LIST.length === 0) {
+                document.getElementById("question-text").innerText = "⚠️ 用語データ(terms-*.js)を読み込めませんでした。";
             } else {
-                document.getElementById("question-text").innerText = "⚠️ 用語データ(terms.js)を読み込めませんでした。";
+                nextCard(false);
             }
             renderMasterTable();
             renderReviewTable();
@@ -1448,188 +1651,123 @@
             }
         }
 
+// ===== 穴埋め問題の生成 =====
+// ・穴の位置は毎回ランダム（重要な語ほど選ばれやすい重み付き抽選）
+// ・穴の数は文章の長さで決める（短い文なら少なく、長い文なら多く）
+// ・同じ言葉が何度出てきても、穴になるのは選ばれた1か所だけ
+// ・選ばれやすさ：「」『』で強調された語 ＞ 逆引きキーワードにある語 ＞ （）の前後の語 ＞ その他の語
 function generateSmartClozeText(item, targetType) {
-            const textToCloze = targetType === 'summary' ? item.summary : item.details;
-            const complementText = targetType === 'summary' ? item.details : item.summary;
+            const text = targetType === 'summary' ? item.summary : item.details;
+            const complementText = (targetType === 'summary' ? item.details : item.summary) || "";
+            if (!text) return "";
 
-            if (!textToCloze) return "";
-
-            // 🚫 穴埋めにしたくない除外単語（ブラックリスト）
+            // 🚫 穴埋めにしたくない除外単語
             const ignoreWords = new Set([
                 '前者', '後者', '機能', '技術', '装置',
-                '場合', '利用', '使用', '処理','用語','攻撃','該当',
+                '場合', '利用', '使用', '処理', '用語', '攻撃', '該当',
+                'この区画', '本サービス', 'この単位', 'このサービス', '以上', '以下',
             ]);
+            const WORD_RE = /[一-鿿]{2,}|[ァ-ヶー]{2,}|[a-zA-Z0-9][a-zA-Z0-9\-]*[a-zA-Z0-9]/g;
+            const MAX_BLANK_LEN = 20;   // 長すぎる「」は穴にしない（文章が読めなくなるため）
 
-            let wordScores = new Map();
+            const keywordSet = new Set(
+                (item.keywords || "").split(/[\s,、・\/／（）()「」]+/).map(w => w.trim()).filter(w => w.length >= 2)
+            );
 
-            const addWordScore = (word, scoreToAdd) => {
-                if (!word) return;
-                const trimmed = word.trim();
-                if (trimmed.length < 2) return;
-                if (!/[\u4E00-\u9FFFァ-ヶーa-zA-Z0-9]/.test(trimmed)) return;
-
-                // 除外単語リストに含まれている場合はスコア加算をスキップ
-                if (ignoreWords.has(trimmed)) return;
-
-                const currentScore = wordScores.get(trimmed) || 0;
-                wordScores.set(trimmed, currentScore + scoreToAdd);
+            // --- 1. 候補（位置つき）を集める
+            const candidates = [];
+            const addCandidate = (start, word, baseScore) => {
+                const w = word.trim();
+                if (w.length < 2 || w.length > MAX_BLANK_LEN) return;
+                if (ignoreWords.has(w)) return;
+                if (w.includes("〇〇")) return;   // 伏せ字（〇〇）を含む部分は穴にしない
+                if (baseScore === 1 && /^[0-9]+$/.test(w)) return;   // 数字の切れ端（例：99.99… の「99」）は穴にしない
+                if (!/[一-鿿ァ-ヶーa-zA-Z0-9]/.test(w)) return;
+                const offset = word.indexOf(w);
+                let score = baseScore;
+                if (keywordSet.has(w)) score += 3;
+                if (complementText.includes(w)) score += 1;
+                candidates.push({ start: start + offset, end: start + offset + w.length, word: w, score });
             };
 
-            // 1. 「」や『』で囲まれた単語 ➔ 最優先（+10点）
-            const regexQuote = /[「『]([^」』]+)[」』]/g;
-            let matchQ;
-            const seenQuotes = new Set();
-            while ((matchQ = regexQuote.exec(textToCloze)) !== null) {
-                const qWord = matchQ[1] ? matchQ[1].trim() : "";
-                if (qWord && textToCloze.includes(qWord) && !seenQuotes.has(qWord)) {
-                    seenQuotes.add(qWord);
-                    addWordScore(qWord, 10);
-                }
+            let m;
+            const quoteRe = /[「『]([^」』\n]+)[」』]/g;                 // 「」『』 ➔ 最優先
+            while ((m = quoteRe.exec(text)) !== null) addCandidate(m.index + 1, m[1], 10);
+
+            keywordSet.forEach(kw => {                                    // 逆引きキーワード
+                const idx = text.indexOf(kw);
+                if (idx >= 0) addCandidate(idx, kw, 8);
+            });
+
+            const parenRe = /([一-鿿ァ-ヶーa-zA-Z0-9]{2,})?[（\(]([^）\)\n]+)[）\)]/g;   // （）の前後
+            while ((m = parenRe.exec(text)) !== null) {
+                if (m[1]) addCandidate(m.index, m[1], 6);
+                if (m[2]) addCandidate(m.index + (m[1] ? m[1].length : 0) + 1, m[2], 6);
             }
 
-            // 2. 逆引きキーワードに含まれる単語 ➔ 次優先（+8点）
-            if (item.keywords) {
-                const seenKeywords = new Set();
-                item.keywords.split(/[\s,、・]+/).forEach(kw => {
-                    const kWord = kw.trim();
-                    if (kWord.length >= 2 && textToCloze.includes(kWord) && !seenKeywords.has(kWord)) {
-                        seenKeywords.add(kWord);
-                        addWordScore(kWord, 8);
-                    }
-                });
+            while ((m = WORD_RE.exec(text)) !== null) addCandidate(m.index, m[0], 1);   // その他の語
+
+            if (candidates.length === 0) return escapeHtml(text);
+
+            // --- 2. 文（区切り）ごとに分ける
+            const units = [];
+            const unitRe = targetType === 'summary' ? /[^\n]+/g : /[^。\n]+。?/g;
+            while ((m = unitRe.exec(text)) !== null) {
+                if (m[0].trim().length > 0) units.push({ start: m.index, end: m.index + m[0].length, len: m[0].trim().length });
             }
 
-            // 3. （）カッコ内や直前の単語 ➔ （+6点）
-            const regexParen = /([\u4E00-\u9FFFァ-ヶーa-zA-Z0-9]{2,})?[（\(]([^）\)]+)[）\)]/g;
-            let matchP;
-            const seenParens = new Set();
-            while ((matchP = regexParen.exec(textToCloze)) !== null) {
-                if (matchP[1] && textToCloze.includes(matchP[1]) && !seenParens.has(matchP[1])) {
-                    seenParens.add(matchP[1]);
-                    addWordScore(matchP[1], 6);
+            // 重み付き抽選：点数が高いほど上位に来やすいが、毎回並びが変わる
+            candidates.forEach(c => { c.key = Math.pow(Math.random(), 1 / c.score); });
+            const byPriority = (a, b) => b.key - a.key;
+            const chosen = [];
+            const usedWords = new Set();
+            const overlaps = c => chosen.some(x => c.start < x.end && x.start < c.end);
+            const pickFrom = list => {
+                for (const c of list) {
+                    if (usedWords.has(c.word) || overlaps(c)) continue;
+                    chosen.push(c); usedWords.add(c.word);
+                    return true;
                 }
-                if (matchP[2] && textToCloze.includes(matchP[2]) && !seenParens.has(matchP[2])) {
-                    seenParens.add(matchP[2]);
-                    addWordScore(matchP[2], 6);
-                }
-            }
-
-            // 4. 通常単語の分解とスコア加算（同項目内での重複加算防止）
-            const regexWord = /[\u4E00-\u9FFF]{2,}|[ァ-ヶー]{2,}|[a-zA-Z0-9]{2,}/g;
-            let matchW;
-            const seenWordsInText = new Set();
-            while ((matchW = regexWord.exec(textToCloze)) !== null) {
-                const word = matchW[0];
-
-                if (seenWordsInText.has(word)) continue;
-                seenWordsInText.add(word);
-
-                let score = 1;
-                if (complementText && complementText.includes(word)) {
-                    score += 3;
-                }
-                if (item.term && item.term.includes(word)) {
-                    score += 2;
-                }
-                addWordScore(word, score);
-            }
-
-            if (wordScores.size === 0) return escapeHtml(textToCloze);
-
-            const weightedSample = (candidatesMap) => {
-                let sampled = [];
-                candidatesMap.forEach((score, word) => {
-                    const key = Math.pow(Math.random(), 1 / score);
-                    sampled.push({ word, key });
-                });
-                sampled.sort((a, b) => b.key - a.key);
-                return sampled.map(item => item.word);
+                return false;
             };
-
-            let selectedClozeWords = [];
+            const inUnit = u => candidates.filter(c => c.start >= u.start && c.end <= u.end).sort(byPriority);
 
             if (targetType === 'summary') {
-                const sentences = textToCloze.split(/[\n。\n]/).filter(s => s.trim().length > 0);
-                
-                sentences.forEach(sentence => {
-                    const lineLen = sentence.trim().length;
-
-                    let minCount = 1;
-                    if (lineLen >= 81) {
-                        minCount = 3;
-                    } else if (lineLen >= 40) {
-                        minCount = 2;
-                    }
-
-                    let highScoreCount = 0;
-                    let sentenceMap = new Map();
-                    wordScores.forEach((score, word) => {
-                        if (sentence.includes(word)) {
-                            sentenceMap.set(word, score);
-                            if (score >= 6) highScoreCount++;
-                        }
-                    });
-
-                    const shouldAddExtra = (highScoreCount >= 2) || (Math.random() < 0.65);
-                    const neededCount = minCount + (shouldAddExtra ? 1 : 0);
-
-                    if (sentenceMap.size < neededCount) {
-                        const matches = sentence.match(/[\u4E00-\u9FFF]{2,}|[ァ-ヶー]{2,}|[a-zA-Z0-9]{2,}/g) || [];
-                        matches.forEach(m => {
-                            if (!sentenceMap.has(m) && !ignoreWords.has(m)) {
-                                sentenceMap.set(m, 1);
-                            }
-                        });
-                    }
-
-                    const weightedWords = weightedSample(sentenceMap);
-
-                    let addedForThisSentence = 0;
-                    for (const word of weightedWords) {
-                        if (addedForThisSentence >= neededCount) break;
-                        if (!selectedClozeWords.includes(word)) {
-                            selectedClozeWords.push(word);
-                            addedForThisSentence++;
-                        }
-                    }
+                // 2行要約：1行ごとに、40字未満 ➔ 1個／90字未満 ➔ 2個／それ以上 ➔ 3個
+                units.forEach(u => {
+                    const count = u.len < 40 ? 1 : (u.len < 90 ? 2 : 3);
+                    const list = inUnit(u);
+                    for (let i = 0; i < count; i++) if (!pickFrom(list)) break;
                 });
-
-                if (selectedClozeWords.length === 0 && wordScores.size > 0) {
-                    const allWords = weightedSample(wordScores);
-                    if (allWords.length > 0) selectedClozeWords.push(allWords[0]);
-                }
             } else {
-                const minBlanks = Math.min(3, wordScores.size);
-                const neededCount = minBlanks + (Math.random() < 0.5 ? 1 : 0);
-                
-                const weightedWords = weightedSample(wordScores);
-                weightedWords.slice(0, neededCount).forEach(word => {
-                    if (!selectedClozeWords.includes(word)) selectedClozeWords.push(word);
-                });
+                // 詳細説明：全体60字ごとに1個（2〜6個）。抽選で選ばれた文から1文1個ずつ
+                const total = text.replace(/\s/g, "").length;
+                const budget = Math.max(2, Math.min(6, Math.ceil(total / 60)));
+                const unitLists = units.map(u => inUnit(u)).filter(l => l.length > 0);
+                for (let round = 0; chosen.length < budget && round < 3; round++) {
+                    const order = unitLists
+                        .map(list => ({ list, best: list.find(c => !usedWords.has(c.word) && !overlaps(c)) }))
+                        .filter(x => x.best)
+                        .sort((a, b) => byPriority(a.best, b.best));
+                    if (order.length === 0) break;
+                    for (const x of order) {
+                        if (chosen.length >= budget) break;
+                        pickFrom(x.list);
+                    }
+                }
             }
 
-            selectedClozeWords.sort((a, b) => b.length - a.length);
+            if (chosen.length === 0) pickFrom([...candidates].sort(byPriority));
 
-            let resultHtml = escapeHtml(textToCloze);
-            const placeholderMap = new Map();
-
-            selectedClozeWords.forEach((word, index) => {
-                const escapedWord = escapeHtml(word);
-                const placeholder = `___CLOZE_PH_${index}___`;
-                const spanHtml = `<span class="cloze-blank" data-answer="${escapedWord}" onclick="toggleBlank(this, event)">❓</span>`;
-                
-                placeholderMap.set(placeholder, spanHtml);
-
-                const regex = new RegExp(escapeRegExp(escapedWord), 'g');
-                resultHtml = resultHtml.replace(regex, placeholder);
+            // --- 3. 選んだ位置だけを穴にしてHTMLを組み立てる
+            chosen.sort((a, b) => a.start - b.start);
+            let html = "", pos = 0;
+            chosen.forEach(c => {
+                html += escapeHtml(text.slice(pos, c.start));
+                html += `<span class="cloze-blank" data-answer="${escapeHtml(c.word)}" onclick="toggleBlank(this, event)">❓</span>`;
+                pos = c.end;
             });
-
-            placeholderMap.forEach((htmlTag, placeholder) => {
-                const regex = new RegExp(escapeRegExp(placeholder), 'g');
-                resultHtml = resultHtml.replace(regex, htmlTag);
-            });
-
-            return resultHtml;
+            return html + escapeHtml(text.slice(pos));
         }
 
         function toggleBlank(el, event) {
@@ -1717,6 +1855,96 @@ function generateSmartClozeText(item, targetType) {
                     });
                 }, 2000);
             });
+        }
+
+        function toggleAutoMask() {
+            isAutoMaskEnabled = document.getElementById("auto-mask-toggle").checked;
+            localStorage.setItem(AUTO_MASK_KEY, isAutoMaskEnabled ? "true" : "false");
+            onControlChange();
+        }
+
+        // ===== 問題文の自動伏せ字 =====
+        // 用語名（"term"）を「/ ・ ( ) vs」などで分解し、各部分を伏せ字の対象にする。
+        //   例："アベイラビリティゾーン (Availability Zone / AZ)" → アベイラビリティゾーン, Availability Zone, AZ
+        // 追加で伏せたい言葉がある用語は、データに "mask": ["別名1", "別名2"] を書くと対象に加わる。
+        const MASK_IGNORE_WORDS = ["の違い", "種類と役割", "2つ意味がある"];
+        const KATAKANA_RE = /[\u30A0-\u30FF]/;
+        const ALNUM_RE = /[A-Za-z0-9]/;
+
+        function getMaskTokens(item) {
+            if (item._maskTokens) return item._maskTokens;
+            const sources = [item.term || ""].concat(Array.isArray(item.mask) ? item.mask : []);
+            const words = new Set();
+            sources.forEach(src => {
+                let text = String(src);
+                MASK_IGNORE_WORDS.forEach(w => { text = text.split(w).join(" "); });
+                text.split(/\s*(?:\/|／|・|、|,|，|\(|\)|（|）|\[|\]|［|］|｜|\||\bvs\.?(?=\s|$))\s*/i)
+                    .map(w => w.trim())
+                    .filter(w => w.length >= 2 && !/^\d+$/.test(w))
+                    .forEach(w => {
+                        words.add(w);
+                        // 「Amazon S3」「AWS Lambda」は「S3」「Lambda」だけでも伏せる
+                        const short = w.replace(/^(?:Amazon|AWS)\s+/i, "");
+                        if (short !== w && short.length >= 2) words.add(short);
+                    });
+            });
+            item._maskTokens = [...words]
+                .sort((a, b) => b.length - a.length)
+                .map(word => {
+                    const isAscii = /^[\x20-\x7E]+$/.test(word);
+                    const isShortAscii = isAscii && word.replace(/[^A-Za-z0-9]/g, "").length <= 3;
+                    const pattern = escapeRegExp(word).replace(/\s+/g, "\\s*");
+                    return {
+                        word,
+                        re: new RegExp(pattern, isShortAscii ? "g" : "gi"),
+                        // 英数字の略語は前後が英数字なら別の単語の一部とみなす（例：AZ と AZURE）
+                        asciiEdge: ALNUM_RE.test(word[0]) || ALNUM_RE.test(word[word.length - 1]),
+                        // 短いカタカナ語は前後がカタカナなら別の単語の一部とみなす（例：ビュー と レビュー）
+                        kanaEdge: [...word].length <= 4 && KATAKANA_RE.test(word),
+                    };
+                });
+            return item._maskTokens;
+        }
+
+        function isWordEdge(text, start, end, token) {
+            const before = start > 0 ? text[start - 1] : "";
+            const after = end < text.length ? text[end] : "";
+            if (token.asciiEdge) {
+                if (ALNUM_RE.test(token.word[0]) && before && ALNUM_RE.test(before)) return false;
+                if (ALNUM_RE.test(token.word[token.word.length - 1]) && after && ALNUM_RE.test(after)) return false;
+            }
+            if (token.kanaEdge) {
+                if (KATAKANA_RE.test(token.word[0]) && before && KATAKANA_RE.test(before)) return false;
+                if (KATAKANA_RE.test(token.word[token.word.length - 1]) && after && KATAKANA_RE.test(after)) return false;
+            }
+            return true;
+        }
+
+        // 問題文用：エスケープ済みHTMLを返す（伏せた箇所は <span class="auto-mask">）
+        function maskedQuestionHtml(text, item) {
+            const raw = String(text || "");
+            if (!isAutoMaskEnabled || !item) return escapeHtml(raw);
+            const ranges = [];
+            getMaskTokens(item).forEach(token => {
+                token.re.lastIndex = 0;
+                let m;
+                while ((m = token.re.exec(raw)) !== null) {
+                    if (m[0].length === 0) { token.re.lastIndex++; continue; }
+                    const start = m.index, end = m.index + m[0].length;
+                    if (isWordEdge(raw, start, end, token)) ranges.push([start, end]);
+                }
+            });
+            if (ranges.length === 0) return escapeHtml(raw);
+            ranges.sort((a, b) => a[0] - b[0] || (b[1] - b[0]) - (a[1] - a[0]));
+            let html = "", pos = 0;
+            ranges.forEach(([start, end]) => {
+                if (start < pos) return;   // 重なりは長い方を優先
+                html += escapeHtml(raw.slice(pos, start));
+                html += `<span class="auto-mask" data-answer="${escapeHtml(raw.slice(start, end))}">〇〇</span>`;
+                pos = end;
+            });
+            // 問題文エリアは flex レイアウトなので、1つの要素に包んで文章の流れを保つ
+            return `<div class="masked-question">${html + escapeHtml(raw.slice(pos))}</div>`;
         }
 
         function toggleAutoSpeech() {
@@ -1827,8 +2055,8 @@ function generateSmartClozeText(item, targetType) {
 
         function updateProgress() {
             const total = TERMS_DATA.length;
-            const masterCount = masteredIds.size;
-            const fuzzyCount = fuzzyIds.size;
+            const masterCount = countInScope(masteredIds);
+            const fuzzyCount = countInScope(fuzzyIds);
             
             const masterPercent = total > 0 ? ((masterCount / total) * 100).toFixed(1) : "0.0";
             const fuzzyPercent = total > 0 ? ((fuzzyCount / total) * 100).toFixed(1) : "0.0";
@@ -1847,13 +2075,14 @@ function generateSmartClozeText(item, targetType) {
 
         function updateStarBadge() {
             const badge = document.getElementById("star-badge");
-            if (badge) badge.innerText = starredIds.size;
+            const starCount = countInScope(starredIds);
+            if (badge) badge.innerText = starCount;
             const subStar = document.getElementById("sub-star-count");
-            if (subStar) subStar.innerText = starredIds.size;
+            if (subStar) subStar.innerText = starCount;
             const subFuzzy = document.getElementById("sub-fuzzy-count");
-            if (subFuzzy) subFuzzy.innerText = fuzzyIds.size;
+            if (subFuzzy) subFuzzy.innerText = countInScope(fuzzyIds);
             const subMaster = document.getElementById("sub-mastered-count");
-            if (subMaster) subMaster.innerText = masteredIds.size;
+            if (subMaster) subMaster.innerText = countInScope(masteredIds);
         }
 
         function toggleStar(id) {
@@ -2060,6 +2289,10 @@ function generateSmartClozeText(item, targetType) {
         function nextCard(isUserAction = false) {
             stopContinuousReading();
             stopCardSpeech();
+            if (TERMS_DATA.length === 0) {
+                showEmptyScopeMessage();
+                return;
+            }
             if (isUserAction) {
                 incrementTodayStudyCount();
             }
@@ -2105,19 +2338,19 @@ function generateSmartClozeText(item, targetType) {
                 ansMask.innerText = "🙈 タップ / クリックで正解（2行要約）と詳細解説を表示します";
             } else if (format === "summary_term") {
                 qLabel.innerText = "この2行要約が表す用語は何ですか？";
-                qText.innerHTML = escapeHtml(currentItem.summary);
+                qText.innerHTML = maskedQuestionHtml(currentItem.summary, currentItem);
                 ansMainText.innerHTML = escapeHtml(currentItem.term);
                 ansTitle.innerText = "💡 正解（用語）& 詳細解説";
                 ansMask.innerText = "🙈 タップ / クリックで正解（用語）と詳細解説を表示します";
             } else if (format === "details_term") {
                 qLabel.innerText = "この詳細説明が表す用語は何ですか？";
-                qText.innerHTML = escapeHtml(currentItem.details);
+                qText.innerHTML = maskedQuestionHtml(currentItem.details, currentItem);
                 ansMainText.innerHTML = escapeHtml(currentItem.term);
                 ansTitle.innerText = "💡 正解（用語）& 詳細解説";
                 ansMask.innerText = "🙈 タップ / クリックで正解（用語）と詳細解説を表示します";
             } else if (format === "keywords_term") {
                 qLabel.innerText = "このキーワード群が表す用語は何ですか？";
-                qText.innerHTML = escapeHtml(currentItem.keywords);
+                qText.innerHTML = maskedQuestionHtml(currentItem.keywords, currentItem);
                 ansMainText.innerHTML = escapeHtml(currentItem.term);
                 ansTitle.innerText = "💡 正解（用語）& 詳細解説";
                 ansMask.innerText = "🙈 タップ / クリックで正解（用語）と詳細解説を表示します";
@@ -2137,8 +2370,31 @@ function generateSmartClozeText(item, targetType) {
                 ansMask.innerText = "🙈 タップ / クリックで全項目の正解・詳細解説を表示します";
             }
 
+            const qUnit = document.getElementById("question-unit");
+            if (qUnit) {
+                qUnit.innerText = currentItem.unit || "";
+                qUnit.style.display = currentItem.unit ? "inline-block" : "none";
+            }
+
             renderDetailsContainer(format, currentItem);
 
+            hideAnswer();
+            updateStarButtonState();
+            updateMasterButtonState();
+            updateFuzzyButtonState();
+        }
+
+        function showEmptyScopeMessage() {
+            const book = getCurrentBook();
+            currentItem = null;
+            document.getElementById("question-label").innerText = "用語がまだありません";
+            const qUnit = document.getElementById("question-unit");
+            if (qUnit) qUnit.style.display = "none";
+            document.getElementById("question-text").innerHTML =
+                `<div class="empty-scope-msg">📭 「${escapeHtml(book ? book.name : "")}${currentUnit !== "all" ? " ／ " + escapeHtml(currentUnit) : ""}」には、まだ用語が登録されていません。<br>用語データファイルに追加すると、ここで出題されます。</div>`;
+            document.getElementById("answer-main-text").innerHTML = "";
+            const details = document.getElementById("details-container");
+            if (details) details.innerHTML = "";
             hideAnswer();
             updateStarButtonState();
             updateMasterButtonState();
@@ -2204,7 +2460,7 @@ function generateSmartClozeText(item, targetType) {
             document.getElementById("ans-btn-icon").innerText = "🙈";
             document.getElementById("ans-btn-text").innerText = "隠す";
 
-            document.querySelectorAll(".cloze-blank").forEach(el => {
+            document.querySelectorAll(".cloze-blank, .auto-mask").forEach(el => {
                 const ans = el.getAttribute("data-answer");
                 el.classList.add("revealed");
                 el.innerText = ans;
@@ -2225,6 +2481,10 @@ function generateSmartClozeText(item, targetType) {
             document.querySelectorAll(".cloze-blank").forEach(el => {
                 el.classList.remove("revealed");
                 el.innerText = "❓";
+            });
+            document.querySelectorAll(".auto-mask").forEach(el => {
+                el.classList.remove("revealed");
+                el.innerText = "〇〇";
             });
         }
 
@@ -2263,10 +2523,10 @@ function generateSmartClozeText(item, targetType) {
 
 /* --- 🪟 モーダルパネル表示制御（学習効率重視の並び順） --- */
 function openTermModal(id) {
-    const item = TERMS_DATA.find(t => t.id === id);
+    const item = findTermById(id);
     if (!item) return;
 
-    document.getElementById("modal-term-title").innerText = `ID.${item.id} ${item.term}`;
+    document.getElementById("modal-term-title").innerText = `ID.${item.localId} ${item.term}`;
     
     const speechBtn = document.getElementById("modal-speech-btn");
     if (speechBtn) {
@@ -2275,6 +2535,7 @@ function openTermModal(id) {
 
     const modalBody = document.getElementById("modal-body-content");
     modalBody.innerHTML = `
+        <div class="unit-tag" style="margin: 0 0 10px 0;">📂 ${escapeHtml(item.unit || '')}</div>
         <div class="detail-item">
             <div class="detail-item-title">📖 詳細な役割</div>
             <div class="detail-item-content">${escapeHtml(item.details || '-')}</div>
@@ -2343,8 +2604,8 @@ function openTermModal(id) {
                         <span class="status-icon master-icon ${isMastered ? 'active' : ''}" data-id="${item.id}" onclick="toggleMaster(${item.id})" title="覚えた">✅</span>
                     </div>
                 </td>
-                <td class="col-id">${item.id}</td>
-                <td class="col-term col-term-clickable" onclick="openTermModal(${item.id})" title="タップして7項目すべての詳細を表示">${highlightText(item.term, keywords)}</td>
+                <td class="col-id">${item.localId}</td>
+                <td class="col-term col-term-clickable" onclick="openTermModal(${item.id})" title="タップして7項目すべての詳細を表示">${highlightText(item.term, keywords)}${currentUnit === "all" ? `<br><span class="unit-tag">${escapeHtml(item.unit || '')}</span>` : ''}</td>
                 <td class="col-summary">${highlightText(item.summary, keywords)}</td>
                 <td class="col-etymology">${highlightText(item.etymology || '', keywords)}</td>
                 <td class="col-keywords">${highlightText(item.keywords || '', keywords)}</td>
@@ -2414,8 +2675,8 @@ function openTermModal(id) {
                     <span class="status-icon master-icon ${isMastered ? 'active' : ''}" data-id="${item.id}" onclick="toggleMaster(${item.id})" title="覚えた">✅</span>
                 </div>
             </td>
-            <td class="col-id">${item.id}</td>
-            <td class="col-term col-term-clickable" onclick="openTermModal(${item.id})" title="タップして7項目すべての詳細を表示">${highlightText(item.term, keywords)}</td>
+            <td class="col-id">${item.localId}</td>
+            <td class="col-term col-term-clickable" onclick="openTermModal(${item.id})" title="タップして7項目すべての詳細を表示">${highlightText(item.term, keywords)}${currentUnit === "all" ? `<br><span class="unit-tag">${escapeHtml(item.unit || '')}</span>` : ''}</td>
             <td class="col-summary">${highlightText(item.summary, keywords)}</td>
             <td class="col-etymology">${highlightText(item.etymology || '', keywords)}</td>
             <td class="col-keywords">${highlightText(item.keywords || '', keywords)}</td>
@@ -2570,7 +2831,7 @@ function openTermModal(id) {
         }
 
         function resetMasteredData() {
-            if (confirm("⚠️ 「覚えた（習得）」の記録をすべてクリアしますか？")) {
+            if (confirm("⚠️ 「覚えた（習得）」の記録をすべてクリアしますか？\n（すべての試験・単元の記録が対象です）")) {
                 masteredIds.clear();
                 localStorage.setItem(MASTER_STORAGE_KEY, "[]");
                 updateProgress();
@@ -2581,7 +2842,7 @@ function openTermModal(id) {
         }
 
         function resetFuzzyData() {
-            if (confirm("⚠️ 「あいまい（🤔）」の記録をすべてクリアしますか？")) {
+            if (confirm("⚠️ 「あいまい（🤔）」の記録をすべてクリアしますか？\n（すべての試験・単元の記録が対象です）")) {
                 fuzzyIds.clear();
                 localStorage.setItem(FUZZY_STORAGE_KEY, "[]");
                 updateProgress();
@@ -2592,7 +2853,7 @@ function openTermModal(id) {
         }
 
         function resetStarredData() {
-            if (confirm("⚠️ 「★要復習」の記録をすべてクリアしますか？")) {
+            if (confirm("⚠️ 「★要復習」の記録をすべてクリアしますか？\n（すべての試験・単元の記録が対象です）")) {
                 starredIds.clear();
                 localStorage.setItem(STAR_STORAGE_KEY, "[]");
                 updateProgress();

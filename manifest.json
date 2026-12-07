@@ -1,6 +1,6 @@
 {
-  "name": "応用情報技術者試験 用語マスター",
-  "short_name": "AP用語マスター",
+  "name": "資格 用語マスター（応用情報・AWS SAA）",
+  "short_name": "用語マスター",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#f4f6f9",
