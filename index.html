@@ -962,8 +962,8 @@
         .unit-tag {
             display: inline-block;
             margin-top: 4px;
-            padding: 1px 8px;
-            border-radius: 999px;
+            padding: 1px 6px;
+            border-radius: 4px;
             font-size: 0.7rem;
             font-weight: 600;
             line-height: 1.6;
@@ -978,6 +978,10 @@
             border-color: rgba(129, 161, 193, 0.35);
         }
         .question-unit-tag { margin: 0 0 0 8px; vertical-align: middle; }
+        @media (max-width: 600px) {
+            .unit-tag { font-size: 0.6rem; padding: 0 4px; line-height: 1.5; }
+            .question-unit-tag { margin-left: 4px; }
+        }
         /* ===== 問題・解答エリア：枠なし・角丸なしで背景になじませる ===== */
         .box,
         .ans-box {
@@ -2371,10 +2375,7 @@ function generateSmartClozeText(item, targetType) {
             }
 
             const qUnit = document.getElementById("question-unit");
-            if (qUnit) {
-                qUnit.innerText = currentItem.unit || "";
-                qUnit.style.display = currentItem.unit ? "inline-block" : "none";
-            }
+            if (qUnit) qUnit.innerText = currentItem.unit || "";
 
             renderDetailsContainer(format, currentItem);
 
@@ -2453,6 +2454,19 @@ function generateSmartClozeText(item, targetType) {
             }
         }
 
+        // 単元タグの表示切り替え
+        // 「要約／詳細説明／キーワード ➔ 用語」の出題では、単元名（例：〜（VPC・Route 53…））が
+        // ヒントになってしまうため、正解を表示するまで隠す
+        const TERM_ANSWER_FORMATS = ["summary_term", "details_term", "keywords_term"];
+        function updateQuestionUnitTag() {
+            const qUnit = document.getElementById("question-unit");
+            if (!qUnit) return;
+            const format = document.getElementById("format-select").value;
+            const hideUntilAnswer = TERM_ANSWER_FORMATS.includes(format);
+            const visible = !!(currentItem && currentItem.unit) && (isAnswerVisible || !hideUntilAnswer);
+            qUnit.style.display = visible ? "inline-block" : "none";
+        }
+
         function showAnswer() {
             isAnswerVisible = true;
             document.getElementById("answer-mask").style.display = "none";
@@ -2465,6 +2479,7 @@ function generateSmartClozeText(item, targetType) {
                 el.classList.add("revealed");
                 el.innerText = ans;
             });
+            updateQuestionUnitTag();
 
             if (isAutoSpeechEnabled) {
                 playCurrentCardSpeech();
@@ -2486,6 +2501,7 @@ function generateSmartClozeText(item, targetType) {
                 el.classList.remove("revealed");
                 el.innerText = "〇〇";
             });
+            updateQuestionUnitTag();
         }
 
         function toggleColumnExpand(tableId, colIndex) {
