@@ -2610,6 +2610,42 @@ function generateSmartClozeText(item, targetType) {
             renderReviewTable();
         }
 
+        // ===== 列幅の自動調整
+        // 用語・要約・語源・4列目の幅を、表示中の用語の「平均文字数」に合わせて配分する。
+        // 文字数の多い列ほど広くして、行の高さ（スクロール量）をそろえる。
+        function adjustColumnWidths(tableId) {
+            const table = document.getElementById(tableId);
+            if (!table || !table.rows.length) return;
+            const items = TERMS_DATA.length ? TERMS_DATA : [];
+            const avgLen = key => {
+                if (!items.length) return 100;
+                const total = items.reduce((sum, it) => sum + [...String((key === "extra" ? getExtraColumnText(it) : it[key]) || "")].length, 0);
+                return Math.max(20, total / items.length);
+            };
+            const isNarrow = window.matchMedia("(max-width: 768px)").matches;
+            const TEXT_AREA = isNarrow ? 88 : 92;          // ★とIDを除いた残りの割合（%）
+            const TERM_WIDTH = isNarrow ? 17 : 16;         // 用語の列は固定
+            const MIN_WIDTH = isNarrow ? 17 : 15;          // 文章の列の最小幅
+            const keys = ["summary", "etymology", "extra"];
+            const weights = keys.map(k => Math.pow(avgLen(k), 0.8));
+            const rest = TEXT_AREA - TERM_WIDTH;
+            let widths = weights.map(w => w / weights.reduce((a, b) => a + b, 0) * rest);
+            // 最小幅を確保し、残りを比率で配り直す
+            const fixedIdx = widths.map((w, i) => w < MIN_WIDTH ? i : -1).filter(i => i >= 0);
+            if (fixedIdx.length) {
+                const freeIdx = [0, 1, 2].filter(i => !fixedIdx.includes(i));
+                const freeTotal = rest - MIN_WIDTH * fixedIdx.length;
+                const freeWeight = freeIdx.reduce((a, i) => a + weights[i], 0);
+                widths = widths.map((w, i) => fixedIdx.includes(i) ? MIN_WIDTH : weights[i] / freeWeight * freeTotal);
+            }
+            const ths = table.rows[0].cells;
+            ths[2].style.width = TERM_WIDTH + "%";
+            ths[3].style.width = widths[0].toFixed(1) + "%";
+            ths[4].style.width = widths[1].toFixed(1) + "%";
+            ths[5].style.width = widths[2].toFixed(1) + "%";
+        }
+        window.addEventListener("resize", () => { adjustColumnWidths("master-table"); adjustColumnWidths("review-table"); });
+
         // 拡大中の列を覚えておき、表を描き直しても維持する
         const expandedColumns = {};
         function reapplyColumnExpand(tableId) {
@@ -2738,6 +2774,7 @@ function openTermModal(id) {
         }
     });
     reapplyColumnExpand("master-table");
+    adjustColumnWidths("master-table");
 }
 
         function filterMasterTable() {
@@ -2809,6 +2846,7 @@ function openTermModal(id) {
         tbody.appendChild(tr);
     });
     reapplyColumnExpand("review-table");
+    adjustColumnWidths("review-table");
 }
 
         function hiraToKata(str) {
