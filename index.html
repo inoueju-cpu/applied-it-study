@@ -1019,6 +1019,25 @@
         body.dark-mode .auto-mask { color: #81a1c1; border-bottom-color: #81a1c1; }
         body.dark-mode .auto-mask.revealed { color: #ff8b8b; border-bottom-color: #ff8b8b; }
 
+        /* 「」内の重要語 */
+        .q-em { font-weight: 800; color: inherit; }
+        .box-body .q-em, #answer-main-text .q-em { color: var(--secondary); }
+        body.dark-mode .box-body .q-em, body.dark-mode #answer-main-text .q-em { color: #9ec5ff; }
+
+        /* 辞書のツール行（ヒント＋4列目の切り替え） */
+        .table-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+        .table-tools .search-hint { margin: 0; }
+        .extra-col-label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: bold; color: var(--text-muted); margin: 0; white-space: nowrap; }
+        .extra-col-select { width: auto; padding: 3px 6px; font-size: 0.75rem; }
+
+        /* スマホ：辞書は小さめの文字、拡大した列だけ少し大きく */
+        @media (max-width: 768px) {
+            #master-table td, #review-table td { font-size: 0.6rem; line-height: 1.45; padding: 4px 3px; }
+            #master-table td.col-expanded, #review-table td.col-expanded { font-size: 0.74rem; line-height: 1.6; }
+            #master-table .col-term, #review-table .col-term { font-size: 0.66rem; }
+            #master-table td.col-term.col-expanded, #review-table td.col-term.col-expanded { font-size: 0.78rem; }
+        }
+
         .empty-scope-msg { font-size: 0.95rem; font-weight: normal; line-height: 1.8; color: var(--text-muted); }
     </style>
 </head>
@@ -1152,7 +1171,16 @@
         <!-- ================= 📚 用語辞書一覧タブ ================= -->
         <div id="tab-master" class="tab-content">
     <input type="text" id="search-master" class="search-bar" placeholder="🔍 用語・キーワード等から検索（スペース区切りで絞り込み）..." oninput="filterMasterTable()">
-    <div class="search-hint">💡 <b>用語名をタップ</b>すると全7項目の詳細パネルが開きます</div>
+    <div class="table-tools">
+        <div class="search-hint">💡 <b>用語名をタップ</b>すると全7項目の詳細パネルが開きます</div>
+        <label class="extra-col-label">4列目
+            <select class="extra-col-select" onchange="setExtraColumn(this.value)">
+                <option value="exam">🎯 試験での頻出</option>
+                <option value="keywords">🔍 逆引きキーワード</option>
+                <option value="def30">📝 30字定義</option>
+            </select>
+        </label>
+    </div>
     
     <div class="table-wrapper">
         <table id="master-table">
@@ -1163,7 +1191,7 @@
                     <th class="col-term" onclick="toggleColumnExpand('master-table', 2)">用語 <span class="expand-hint">◀拡大▶</span></th>
                     <th class="col-summary" onclick="toggleColumnExpand('master-table', 3)">2行要約メモ <span class="expand-hint">◀拡大▶</span></th>
                     <th class="col-etymology" onclick="toggleColumnExpand('master-table', 4)">英語の翻訳・語源 <span class="expand-hint">◀拡大▶</span></th>
-                    <th class="col-keywords" onclick="toggleColumnExpand('master-table', 5)">逆引きキーワード <span class="expand-hint">◀拡大▶</span></th>
+                    <th class="col-keywords" onclick="toggleColumnExpand('master-table', 5)"><span class="extra-col-title">試験での頻出</span> <span class="expand-hint">◀拡大▶</span></th>
                 </tr>
             </thead>
             <tbody id="master-table-body">
@@ -1190,7 +1218,16 @@
         </div>
     </div>
 
-    <div class="search-hint">💡 <b>用語名をタップ</b>すると全7項目の詳細パネルが開きます</div>
+    <div class="table-tools">
+        <div class="search-hint">💡 <b>用語名をタップ</b>すると全7項目の詳細パネルが開きます</div>
+        <label class="extra-col-label">4列目
+            <select class="extra-col-select" onchange="setExtraColumn(this.value)">
+                <option value="exam">🎯 試験での頻出</option>
+                <option value="keywords">🔍 逆引きキーワード</option>
+                <option value="def30">📝 30字定義</option>
+            </select>
+        </label>
+    </div>
 
     <div class="table-wrapper">
         <table id="review-table">
@@ -1201,7 +1238,7 @@
                     <th class="col-term" onclick="toggleColumnExpand('review-table', 2)">用語 <span class="expand-hint">◀拡大▶</span></th>
                     <th class="col-summary" onclick="toggleColumnExpand('review-table', 3)">2行要約メモ <span class="expand-hint">◀拡大▶</span></th>
                     <th class="col-etymology" onclick="toggleColumnExpand('review-table', 4)">英語の翻訳・語源 <span class="expand-hint">◀拡大▶</span></th>
-                    <th class="col-keywords" onclick="toggleColumnExpand('review-table', 5)">逆引きキーワード <span class="expand-hint">◀拡大▶</span></th>
+                    <th class="col-keywords" onclick="toggleColumnExpand('review-table', 5)"><span class="extra-col-title">試験での頻出</span> <span class="expand-hint">◀拡大▶</span></th>
                 </tr>
             </thead>
             <tbody id="review-table-body">
@@ -1302,7 +1339,7 @@
                         <b>アプリバージョン</b>
                         <div class="setting-desc">用語データおよびシステムの更新状況</div>
                     </div>
-                    <span style="font-weight: bold; font-size: 1.0rem; color: var(--secondary);">ver 3.1.0 (問題文の用語名 自動伏せ字対応版)</span>
+                    <span style="font-weight: bold; font-size: 1.0rem; color: var(--secondary);">ver 3.2.0 (解答順・重要語の太字・辞書のスマホ表示改善)</span>
                 </div>
             </div>
 
@@ -1499,6 +1536,7 @@
             updateStarBadge();
             updateProgress();
             renderScopeSelectors();
+            applyExtraColumnUi();
             applyScope();
             if (TERM_BOOK_LIST.length === 0) {
                 document.getElementById("question-text").innerText = "⚠️ 用語データ(terms-*.js)を読み込めませんでした。";
@@ -2337,39 +2375,39 @@ function generateSmartClozeText(item, targetType) {
             if (format === "term_summary") {
                 qLabel.innerText = "この用語の意味・要約を考えてください";
                 qText.innerHTML = escapeHtml(currentItem.term);
-                ansMainText.innerHTML = escapeHtml(currentItem.summary);
+                ansMainText.innerHTML = `<div class="masked-question">${richText(currentItem.summary, true)}</div>`;
                 ansTitle.innerText = "💡 正解（2行要約メモ）& 詳細解説";
                 ansMask.innerText = "🙈 タップ / クリックで正解（2行要約）と詳細解説を表示します";
             } else if (format === "summary_term") {
                 qLabel.innerText = "この2行要約が表す用語は何ですか？";
-                qText.innerHTML = maskedQuestionHtml(currentItem.summary, currentItem);
+                qText.innerHTML = `<div class="masked-question">${emphasizeQuotes(maskedQuestionHtml(currentItem.summary, currentItem), true)}</div>`;
                 ansMainText.innerHTML = escapeHtml(currentItem.term);
                 ansTitle.innerText = "💡 正解（用語）& 詳細解説";
                 ansMask.innerText = "🙈 タップ / クリックで正解（用語）と詳細解説を表示します";
             } else if (format === "details_term") {
                 qLabel.innerText = "この詳細説明が表す用語は何ですか？";
-                qText.innerHTML = maskedQuestionHtml(currentItem.details, currentItem);
+                qText.innerHTML = `<div class="masked-question">${emphasizeQuotes(maskedQuestionHtml(currentItem.details, currentItem))}</div>`;
                 ansMainText.innerHTML = escapeHtml(currentItem.term);
                 ansTitle.innerText = "💡 正解（用語）& 詳細解説";
                 ansMask.innerText = "🙈 タップ / クリックで正解（用語）と詳細解説を表示します";
             } else if (format === "keywords_term") {
                 qLabel.innerText = "このキーワード群が表す用語は何ですか？";
-                qText.innerHTML = maskedQuestionHtml(currentItem.keywords, currentItem);
+                qText.innerHTML = `<div class="masked-question">${emphasizeQuotes(maskedQuestionHtml(currentItem.keywords, currentItem))}</div>`;
                 ansMainText.innerHTML = escapeHtml(currentItem.term);
                 ansTitle.innerText = "💡 正解（用語）& 詳細解説";
                 ansMask.innerText = "🙈 タップ / クリックで正解（用語）と詳細解説を表示します";
             } else if (format === "term_summary_blank") {
                 qLabel.innerText = "🧩 要約の【❓】をタップして穴埋めを解いてください";
                 const cloze = generateSmartClozeText(currentItem, 'summary');
-                qText.innerHTML = `<div class="cloze-term-title">${escapeHtml(currentItem.term)}</div><div style="font-size: 0.95rem; font-weight: normal; background: var(--bg-light); padding: 16px; border-radius: 8px; border: 1px dashed var(--secondary); text-align: left; line-height: 1.9;">${cloze}</div>`;
-                ansMainText.innerHTML = escapeHtml(currentItem.summary);
+                qText.innerHTML = `<div class="cloze-term-title">${escapeHtml(currentItem.term)}</div><div style="font-size: 0.95rem; font-weight: normal; background: var(--bg-light); padding: 16px; border-radius: 8px; border: 1px dashed var(--secondary); text-align: left; line-height: 1.9;">${emphasizeQuotes(cloze, true)}</div>`;
+                ansMainText.innerHTML = `<div class="masked-question">${richText(currentItem.summary, true)}</div>`;
                 ansTitle.innerText = "💡 正解（2行要約メモ）& 詳細解説";
                 ansMask.innerText = "🙈 タップ / クリックで全項目の正解・詳細解説を表示します";
             } else if (format === "term_details_blank") {
                 qLabel.innerText = "🧩 詳細役割の【❓】をタップして穴埋めを解いてください";
                 const cloze = generateSmartClozeText(currentItem, 'details');
-                qText.innerHTML = `<div class="cloze-term-title">${escapeHtml(currentItem.term)}</div><div style="font-size: 0.95rem; font-weight: normal; background: var(--bg-light); padding: 16px; border-radius: 8px; border: 1px dashed var(--secondary); text-align: left; line-height: 1.9;">${cloze}</div>`;
-                ansMainText.innerHTML = escapeHtml(currentItem.details);
+                qText.innerHTML = `<div class="cloze-term-title">${escapeHtml(currentItem.term)}</div><div style="font-size: 0.95rem; font-weight: normal; background: var(--bg-light); padding: 16px; border-radius: 8px; border: 1px dashed var(--secondary); text-align: left; line-height: 1.9;">${emphasizeQuotes(cloze)}</div>`;
+                ansMainText.innerHTML = `<div class="masked-question">${richText(currentItem.details)}</div>`;
                 ansTitle.innerText = "💡 正解（詳細役割）& 詳細解説";
                 ansMask.innerText = "🙈 タップ / クリックで全項目の正解・詳細解説を表示します";
             }
@@ -2402,15 +2440,61 @@ function generateSmartClozeText(item, targetType) {
             updateFuzzyButtonState();
         }
 
+        // 「」『』で囲まれた重要語を太字にする（エスケープ済みのHTMLに対して適用）
+        // タグの中（属性値など）は書き換えず、本文の文字だけで「」の対応を取る
+        // hideBrackets=true：括弧そのものは表示せず太字だけにする（2行要約用）
+        //   「A」「B」のように隣り合う場合は、間に「・」を入れて区切る
+        function emphasizeQuotes(html, hideBrackets = false) {
+            const parts = String(html || "").split(/(<[^>]*>)/);
+            let text = "";
+            const pos = [];
+            parts.forEach((p, i) => {
+                if (i % 2 === 1) return;
+                for (let k = 0; k < p.length; k++) pos.push([i, k]);
+                text += p;
+            });
+            const before = {}, after = {}, hidden = {};
+            const openAt = new Set();
+            const pairs = [];
+            const re = /[「『][^「」『』]+?[」』]/g;
+            let m;
+            while ((m = re.exec(text)) !== null) pairs.push([m.index, m.index + m[0].length - 1]);
+            pairs.forEach(([o]) => openAt.add(o));
+            pairs.forEach(([o, c]) => {
+                const open = pos[o], close = pos[c];
+                const openKey = open[0] + ":" + open[1], closeKey = close[0] + ":" + close[1];
+                after[openKey] = '<strong class="q-em">';
+                before[closeKey] = '</strong>';
+                if (hideBrackets) {
+                    hidden[openKey] = "";
+                    hidden[closeKey] = openAt.has(c + 1) ? "・" : "";
+                }
+            });
+            return parts.map((p, i) => {
+                if (i % 2 === 1) return p;
+                let out = "";
+                for (let k = 0; k < p.length; k++) {
+                    const key = i + ":" + k;
+                    const ch = key in hidden ? hidden[key] : p[k];
+                    out += (before[key] || "") + ch + (after[key] || "");
+                }
+                return out;
+            }).join("");
+        }
+        function richText(text, hideBrackets = false) {
+            return emphasizeQuotes(escapeHtml(text || ""), hideBrackets);
+        }
+
         function renderDetailsContainer(format, item) {
             const detailsContainer = document.getElementById("details-container");
             if (!detailsContainer) return;
 
+            // 表示順：語源 → 例え → 詳細 → キーワード → 試験 → 30字定義 →（確認用の項目）
             const allDetailItems = [
-                { key: "keywords", title: "🔍 逆引きキーワード (午前対策)", text: item.keywords },
+                { key: "etymology", title: "🔤 英語の翻訳・語源からの理解", text: item.etymology },
                 { key: "analogy", title: "🐟 例を用いたわかりやすい解釈", text: item.analogy },
                 { key: "details", title: "📖 詳細な役割", text: item.details },
-                { key: "etymology", title: "🔤 英語の翻訳・語源からの理解", text: item.etymology },
+                { key: "keywords", title: "🔍 逆引きキーワード (午前対策)", text: item.keywords },
                 { key: "exam", title: "🎯 試験での頻出・関連箇所", text: item.exam },
                 { key: "def30", title: "📝 30字定義 (午後対策)", text: item.def30 },
                 { key: "summary", title: "📌 2行要約メモ", text: item.summary }
@@ -2431,7 +2515,7 @@ function generateSmartClozeText(item, targetType) {
                 html += `
                     <div class="detail-item">
                         <div class="detail-item-title">${d.title}</div>
-                        <div class="detail-item-content">${escapeHtml(d.text)}</div>
+                        <div class="detail-item-content">${richText(d.text, d.key === "summary")}</div>
                     </div>`;
             });
 
@@ -2439,7 +2523,7 @@ function generateSmartClozeText(item, targetType) {
                 html += `
                     <div class="detail-item" style="border-style: dashed;">
                         <div class="detail-item-title" style="color: var(--text-muted);">${bottomItem.title} (確認用)</div>
-                        <div class="detail-item-content">${escapeHtml(bottomItem.text)}</div>
+                        <div class="detail-item-content">${richText(bottomItem.text, bottomItem.key === "summary")}</div>
                     </div>`;
             }
 
@@ -2504,6 +2588,42 @@ function generateSmartClozeText(item, targetType) {
             updateQuestionUnitTag();
         }
 
+        // ===== 用語辞書・復習リストの4列目（試験での頻出／逆引きキーワード／30字定義）
+        const EXTRA_COL_KEY = "AP_STUDY_EXTRA_COLUMN";
+        const EXTRA_COL_TITLES = { exam: "試験での頻出", keywords: "逆引きキーワード", def30: "30字定義" };
+        let extraColumn = localStorage.getItem(EXTRA_COL_KEY) || "exam";
+        if (!EXTRA_COL_TITLES[extraColumn]) extraColumn = "exam";
+
+        function getExtraColumnText(item) {
+            return item[extraColumn] || "";
+        }
+        function applyExtraColumnUi() {
+            document.querySelectorAll(".extra-col-title").forEach(el => el.innerText = EXTRA_COL_TITLES[extraColumn]);
+            document.querySelectorAll(".extra-col-select").forEach(el => el.value = extraColumn);
+        }
+        function setExtraColumn(value) {
+            if (!EXTRA_COL_TITLES[value]) return;
+            extraColumn = value;
+            localStorage.setItem(EXTRA_COL_KEY, value);
+            applyExtraColumnUi();
+            renderMasterTable();
+            renderReviewTable();
+        }
+
+        // 拡大中の列を覚えておき、表を描き直しても維持する
+        const expandedColumns = {};
+        function reapplyColumnExpand(tableId) {
+            const colIndex = expandedColumns[tableId];
+            const table = document.getElementById(tableId);
+            if (!table || colIndex == null) return;
+            for (let r = 0; r < table.rows.length; r++) {
+                const cell = table.rows[r].cells[colIndex];
+                if (cell && table.rows[r].cells.length > colIndex) cell.classList.add("col-expanded");
+            }
+            const hint = table.rows[0].cells[colIndex].querySelector(".expand-hint");
+            if (hint) hint.innerText = "▶縮小◀";
+        }
+
         function toggleColumnExpand(tableId, colIndex) {
             const table = document.getElementById(tableId);
             if (!table) return;
@@ -2535,6 +2655,7 @@ function generateSmartClozeText(item, targetType) {
                     targetHint.innerText = "▶縮小◀";
                 }
             }
+            expandedColumns[tableId] = isCurrentlyExpanded ? null : colIndex;
         }
 
 /* --- 🪟 モーダルパネル表示制御（学習効率重視の並び順） --- */
@@ -2550,36 +2671,23 @@ function openTermModal(id) {
     }
 
     const modalBody = document.getElementById("modal-body-content");
+    // 表示順：語源 → 例え → 詳細 → 2行要約 → 試験 → 30字定義 → キーワード
+    const modalSections = [
+        ["🔤 英語の翻訳・語源からの理解", item.etymology],
+        ["🐟 例を用いたわかりやすい解釈", item.analogy],
+        ["📖 詳細な役割", item.details],
+        ["📌 2行要約メモ", item.summary, true],
+        ["🎯 試験での頻出・関連箇所", item.exam],
+        ["📝 30字定義", item.def30],
+        ["🔍 逆引きキーワード", item.keywords],
+    ];
     modalBody.innerHTML = `
         <div class="unit-tag" style="margin: 0 0 10px 0;">📂 ${escapeHtml(item.unit || '')}</div>
+        ${modalSections.map(([title, text, hideBrackets]) => `
         <div class="detail-item">
-            <div class="detail-item-title">📖 詳細な役割</div>
-            <div class="detail-item-content">${escapeHtml(item.details || '-')}</div>
-        </div>
-        <div class="detail-item">
-            <div class="detail-item-title">🐟 例を用いたわかりやすい解釈</div>
-            <div class="detail-item-content">${escapeHtml(item.analogy || '-')}</div>
-        </div>
-        <div class="detail-item">
-            <div class="detail-item-title">📌 2行要約メモ</div>
-            <div class="detail-item-content">${escapeHtml(item.summary)}</div>
-        </div>
-        <div class="detail-item">
-            <div class="detail-item-title">🎯 試験での頻出・関連箇所</div>
-            <div class="detail-item-content">${escapeHtml(item.exam || '-')}</div>
-        </div>
-        <div class="detail-item">
-            <div class="detail-item-title">📝 30字定義</div>
-            <div class="detail-item-content">${escapeHtml(item.def30 || '-')}</div>
-        </div>
-        <div class="detail-item">
-            <div class="detail-item-title">🔤 英語の翻訳・語源からの理解</div>
-            <div class="detail-item-content">${escapeHtml(item.etymology || '-')}</div>
-        </div>
-        <div class="detail-item">
-            <div class="detail-item-title">🔍 逆引きキーワード</div>
-            <div class="detail-item-content">${escapeHtml(item.keywords || '-')}</div>
-        </div>
+            <div class="detail-item-title">${title}</div>
+            <div class="detail-item-content">${richText(text || '-', !!hideBrackets)}</div>
+        </div>`).join('')}
     `;
 
     document.getElementById("term-modal-overlay").style.display = "flex";
@@ -2600,7 +2708,7 @@ function openTermModal(id) {
     tbody.innerHTML = "";
 
     TERMS_DATA.forEach(item => {
-        const fullText = (item.term + ' ' + item.summary + ' ' + (item.etymology || '') + ' ' + item.keywords + ' ' + item.analogy + ' ' + item.details).toLowerCase();
+        const fullText = (item.term + ' ' + item.summary + ' ' + (item.etymology || '') + ' ' + item.keywords + ' ' + item.analogy + ' ' + item.details + ' ' + (item.exam || '') + ' ' + (item.def30 || '')).toLowerCase();
         const fullTextKata = hiraToKata(fullText);
         const matchSearch = keywords.length === 0 || keywords.every(kw => {
             const kwKata = hiraToKata(kw.toLowerCase());
@@ -2622,13 +2730,14 @@ function openTermModal(id) {
                 </td>
                 <td class="col-id">${item.localId}</td>
                 <td class="col-term col-term-clickable" onclick="openTermModal(${item.id})" title="タップして7項目すべての詳細を表示">${highlightText(item.term, keywords)}${currentUnit === "all" ? `<br><span class="unit-tag">${escapeHtml(item.unit || '')}</span>` : ''}</td>
-                <td class="col-summary">${highlightText(item.summary, keywords)}</td>
-                <td class="col-etymology">${highlightText(item.etymology || '', keywords)}</td>
-                <td class="col-keywords">${highlightText(item.keywords || '', keywords)}</td>
+                <td class="col-summary">${emphasizeQuotes(highlightText(item.summary, keywords), true)}</td>
+                <td class="col-etymology">${emphasizeQuotes(highlightText(item.etymology || '', keywords))}</td>
+                <td class="col-keywords">${emphasizeQuotes(highlightText(getExtraColumnText(item), keywords))}</td>
             `;
             tbody.appendChild(tr);
         }
     });
+    reapplyColumnExpand("master-table");
 }
 
         function filterMasterTable() {
@@ -2693,12 +2802,13 @@ function openTermModal(id) {
             </td>
             <td class="col-id">${item.localId}</td>
             <td class="col-term col-term-clickable" onclick="openTermModal(${item.id})" title="タップして7項目すべての詳細を表示">${highlightText(item.term, keywords)}${currentUnit === "all" ? `<br><span class="unit-tag">${escapeHtml(item.unit || '')}</span>` : ''}</td>
-            <td class="col-summary">${highlightText(item.summary, keywords)}</td>
-            <td class="col-etymology">${highlightText(item.etymology || '', keywords)}</td>
-            <td class="col-keywords">${highlightText(item.keywords || '', keywords)}</td>
+            <td class="col-summary">${emphasizeQuotes(highlightText(item.summary, keywords), true)}</td>
+            <td class="col-etymology">${emphasizeQuotes(highlightText(item.etymology || '', keywords))}</td>
+            <td class="col-keywords">${emphasizeQuotes(highlightText(getExtraColumnText(item), keywords))}</td>
         `;
         tbody.appendChild(tr);
     });
+    reapplyColumnExpand("review-table");
 }
 
         function hiraToKata(str) {
