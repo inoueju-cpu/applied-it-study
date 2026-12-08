@@ -503,11 +503,12 @@
         /* --- テーブルスタイル --- */
         .search-bar {
             width: 100%;
-            padding: 12px 15px;
-            font-size: 0.95rem;
-            border: 2px solid var(--border-color);
-            border-radius: 10px;
-            margin-bottom: 4px;
+            padding: 5px 10px;
+            font-size: 0.82rem;
+            line-height: 1.4;
+            border: 1.5px solid var(--border-color);
+            border-radius: 6px;
+            margin-bottom: 6px;
             outline: none;
             background-color: var(--card-bg);
             color: var(--text-main);
@@ -1028,7 +1029,7 @@
         .table-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
         .table-tools .search-hint { margin: 0; }
         .extra-col-label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: bold; color: var(--text-muted); margin: 0; white-space: nowrap; }
-        .extra-col-select { width: auto; padding: 3px 6px; font-size: 0.75rem; }
+        .extra-col-select { width: auto; flex-shrink: 0; padding: 4px 6px; font-size: 0.8rem; }
 
         /* スマホ：辞書は小さめの文字、拡大した列だけ少し大きく */
         @media (max-width: 768px) {
@@ -1037,6 +1038,84 @@
             #master-table .col-term, #review-table .col-term { font-size: 0.66rem; }
             #master-table td.col-term.col-expanded, #review-table td.col-term.col-expanded { font-size: 0.78rem; }
         }
+
+        /* ===== 今日の復習（間隔反復） ===== */
+        .due-chip {
+            cursor: pointer; font-weight: bold; color: var(--secondary);
+            border-bottom: 1px dashed var(--secondary);
+        }
+        body.dark-mode .due-chip { color: #9ec5ff; border-bottom-color: #9ec5ff; }
+        .grade-bar {
+            display: flex; align-items: center; gap: 8px; margin: 0 0 12px 0;
+            padding: 10px; border-radius: 10px; background: var(--bg-light); border: 1px solid var(--border-color);
+        }
+        .grade-bar .grade-label { font-size: 0.8rem; font-weight: bold; color: var(--text-muted); white-space: nowrap; }
+        .grade-btn {
+            flex: 1; padding: 10px 4px; border-radius: 10px; font-size: 0.88rem; font-weight: bold; cursor: pointer;
+            border: 2px solid; background: var(--card-bg);
+        }
+        .grade-btn.ng { color: #c0392b; border-color: #c0392b; }
+        .grade-btn.ok { color: var(--master-green); border-color: var(--master-green); }
+        .grade-btn:active { transform: translateY(1px); }
+        .grade-next-info { font-size: 0.72rem; color: var(--text-muted); text-align: center; margin: -6px 0 10px; }
+        .toast {
+            position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+            background: rgba(30, 40, 60, 0.92); color: #fff; padding: 10px 16px; border-radius: 999px;
+            font-size: 0.85rem; font-weight: bold; z-index: 3000; opacity: 0; transition: opacity 0.25s; pointer-events: none;
+            max-width: calc(100% - 32px); text-align: center;
+        }
+        .toast.show { opacity: 1; }
+
+        /* ===== 4択クイズ ===== */
+        .quiz-options { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; width: 100%; }
+        .quiz-option {
+            width: 100%; text-align: left; padding: 12px 12px; border-radius: 10px; cursor: pointer;
+            border: 2px solid var(--border-color); background: var(--card-bg); color: var(--text-main);
+            font-size: 0.92rem; font-weight: 600; line-height: 1.4; display: flex; gap: 10px; align-items: flex-start;
+        }
+        .quiz-option .quiz-mark { font-weight: 800; color: var(--secondary); min-width: 1.2em; }
+        .quiz-option:not(:disabled):active { transform: translateY(1px); }
+        .quiz-option.correct { border-color: var(--master-green); background: rgba(46, 160, 67, 0.12); }
+        .quiz-option.wrong { border-color: #c0392b; background: rgba(192, 57, 43, 0.10); }
+        .quiz-option:disabled { cursor: default; }
+        .quiz-option:disabled:not(.correct):not(.wrong) { opacity: 0.55; }
+        .quiz-result { margin-top: 10px; font-weight: bold; font-size: 0.95rem; text-align: center; }
+        .quiz-result.ok { color: var(--master-green); }
+        .quiz-result.ng { color: #c0392b; }
+        .quiz-question { width: 100%; }
+
+        /* ===== 単元ごとの習熟度 ===== */
+        .unit-progress-btn {
+            border: 1px solid var(--secondary); color: var(--secondary); background: transparent;
+            border-radius: 999px; padding: 2px 10px; font-size: 0.75rem; font-weight: bold; cursor: pointer;
+        }
+        body.dark-mode .unit-progress-btn { color: #9ec5ff; border-color: #9ec5ff; }
+        .unit-row {
+            display: block; width: 100%; text-align: left; padding: 10px 10px; border-radius: 10px; cursor: pointer;
+            border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main); margin-bottom: 8px;
+        }
+        .unit-row.current { border: 2px solid var(--secondary); }
+        .unit-row-head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.88rem; font-weight: bold; }
+        .unit-row-head .unit-pct { white-space: nowrap; }
+        .unit-bar { position: relative; height: 8px; border-radius: 999px; background: var(--border-color); overflow: hidden; margin: 6px 0 5px; }
+        .unit-bar .m { position: absolute; left: 0; top: 0; bottom: 0; background: var(--master-green); }
+        .unit-bar .f { position: absolute; top: 0; bottom: 0; background: #f1c40f; }
+        .unit-row-sub { font-size: 0.72rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+        .unit-row-sub b { color: var(--text-main); }
+        .unit-row-sub .weak { color: #c0392b; font-weight: bold; }
+
+        /* ===== 関連用語のリンク ===== */
+        .related-links { display: flex; flex-wrap: wrap; gap: 6px; }
+        .related-chip {
+            border: 1px solid var(--secondary); color: var(--secondary); background: rgba(47, 85, 151, 0.06);
+            border-radius: 999px; padding: 4px 10px; font-size: 0.8rem; font-weight: bold; cursor: pointer; text-align: left;
+        }
+        body.dark-mode .related-chip { color: #9ec5ff; border-color: #9ec5ff; background: rgba(129, 161, 193, 0.10); }
+        .modal-back-btn {
+            border: none; background: none; color: var(--secondary); font-weight: bold; font-size: 0.85rem;
+            cursor: pointer; padding: 0 0 8px 0; display: none;
+        }
+        body.dark-mode .modal-back-btn { color: #9ec5ff; }
 
         .empty-scope-msg { font-size: 0.95rem; font-weight: normal; line-height: 1.8; color: var(--text-muted); }
     </style>
@@ -1078,6 +1157,10 @@
                     <span>🔥 連続学習: <span id="streak-days-text">0日目</span></span>
                     <span>🎯 今日の目標: <span id="today-quota-text">0 / 10語</span></span>
                 </div>
+                <div class="streak-container" style="margin-top: 4px;">
+                    <span>📅 今日の復習: <span id="due-count-text" class="due-chip" onclick="startDueReview()">0語</span></span>
+                    <button class="unit-progress-btn" onclick="openUnitProgress()">📊 単元別の習熟度</button>
+                </div>
 
                 <div class="progress-header">
                     <span>📊 習得状況</span>
@@ -1103,12 +1186,17 @@
                             <option value="term_summary_blank">5. 用語 ➔ 要約 [穴埋め]</option>
                             <option value="term_details_blank">6. 用語 ➔ 詳細役割 [穴埋め]</option>
                         </optgroup>
+                        <optgroup label="🎯 4択クイズ (自動採点)">
+                            <option value="quiz_summary">7. 4択：2行要約 ➔ 用語</option>
+                            <option value="quiz_def30">8. 4択：30字定義 ➔ 用語</option>
+                        </optgroup>
                     </select>
                 </div>
                 <div>
                     <label for="target-select">🎯 出題対象</label>
-                    <select id="target-select" onchange="onControlChange()">
-                        <option value="all">1. 🎯 全件</option>
+                    <select id="target-select" onchange="onControlChange()" autocomplete="off">
+                        <option value="due">0. 📅 今日の復習（期限が来た用語）</option>
+                        <option value="all" selected>1. 🎯 全件</option>
                         <option value="weak">2. 🔥 弱点集中 (未習得＋あいまい)</option>
                         <option value="unmastered">3. 📖 未習得のみ</option>
                         <option value="fuzzy">4. 🤔 あいまいのみ</option>
@@ -1159,6 +1247,12 @@
                 </div>
 
                 <div id="answer-content" style="display: none;">
+                    <div id="grade-bar" class="grade-bar" style="display:none;">
+                        <span class="grade-label">覚えてた？</span>
+                        <button class="grade-btn ng" onclick="event.stopPropagation(); gradeCurrent(false)">✖ 忘れてた</button>
+                        <button class="grade-btn ok" onclick="event.stopPropagation(); gradeCurrent(true)">◯ 覚えてた</button>
+                    </div>
+                    <div id="grade-next-info" class="grade-next-info" style="display:none;"></div>
                     <div id="answer-main-text" class="box-body" onclick="toggleAnswer()" style="border-bottom: 2px solid #f0e6b5; margin-bottom: 15px;" title="タップ / クリックで正解を隠します">
                         -
                     </div>
@@ -1170,17 +1264,7 @@
 
         <!-- ================= 📚 用語辞書一覧タブ ================= -->
         <div id="tab-master" class="tab-content">
-    <input type="text" id="search-master" class="search-bar" placeholder="🔍 用語・キーワード等から検索（スペース区切りで絞り込み）..." oninput="filterMasterTable()">
-    <div class="table-tools">
-        <div class="search-hint">💡 <b>用語名をタップ</b>すると全7項目の詳細パネルが開きます</div>
-        <label class="extra-col-label">4列目
-            <select class="extra-col-select" onchange="setExtraColumn(this.value)">
-                <option value="exam">🎯 試験での頻出</option>
-                <option value="keywords">🔍 逆引きキーワード</option>
-                <option value="def30">📝 30字定義</option>
-            </select>
-        </label>
-    </div>
+    <input type="text" id="search-master" class="search-bar" placeholder="🔍 検索（スペースで絞り込み／用語名タップで詳細）" oninput="filterMasterTable()">
     
     <div class="table-wrapper">
         <table id="master-table">
@@ -1218,16 +1302,6 @@
         </div>
     </div>
 
-    <div class="table-tools">
-        <div class="search-hint">💡 <b>用語名をタップ</b>すると全7項目の詳細パネルが開きます</div>
-        <label class="extra-col-label">4列目
-            <select class="extra-col-select" onchange="setExtraColumn(this.value)">
-                <option value="exam">🎯 試験での頻出</option>
-                <option value="keywords">🔍 逆引きキーワード</option>
-                <option value="def30">📝 30字定義</option>
-            </select>
-        </label>
-    </div>
 
     <div class="table-wrapper">
         <table id="review-table">
@@ -1290,6 +1364,17 @@
                 </div>
                 <div class="setting-row" style="border-top: 1px solid var(--border-color); margin-top: 8px; padding-top: 12px;">
                     <div>
+                        <b>📚 用語辞書の4列目</b>
+                        <div class="setting-desc">用語辞書・復習タブの一覧で、4列目に表示する項目を選びます</div>
+                    </div>
+                    <select class="extra-col-select" onchange="setExtraColumn(this.value)">
+                        <option value="exam">🎯 試験での頻出</option>
+                        <option value="keywords">🔍 逆引きキーワード</option>
+                        <option value="def30">📝 30字定義</option>
+                    </select>
+                </div>
+                <div class="setting-row" style="border-top: 1px solid var(--border-color); margin-top: 8px; padding-top: 12px;">
+                    <div>
                         <b>🔊 音声読み上げの音量調整</b>
                         <div class="setting-desc">読み上げ音声の音量を調整します（現在: <span id="volume-val-display">100%</span>）</div>
                     </div>
@@ -1339,7 +1424,7 @@
                         <b>アプリバージョン</b>
                         <div class="setting-desc">用語データおよびシステムの更新状況</div>
                     </div>
-                    <span style="font-weight: bold; font-size: 1.0rem; color: var(--secondary);">ver 3.2.0 (解答順・重要語の太字・辞書のスマホ表示改善)</span>
+                    <span style="font-weight: bold; font-size: 1.0rem; color: var(--secondary);">ver 4.0.0 (間隔反復・4択クイズ・単元別習熟度・関連用語リンク)</span>
                 </div>
             </div>
 
@@ -1351,6 +1436,7 @@
     <div id="term-modal-overlay" class="modal-overlay" onclick="closeTermModal(event)">
         <div class="modal-content" onclick="event.stopPropagation()">
             <button class="modal-close-btn" onclick="closeTermModal()">×</button>
+            <button id="modal-back-btn" class="modal-back-btn" onclick="modalBack()">← 前の用語に戻る</button>
             <div class="modal-header">
                 <div id="modal-term-title" class="modal-term-title">用語名</div>
                 <button id="modal-speech-btn" class="audio-btn" style="margin-right: 10px;">🔊 読み上げ</button>
@@ -1359,6 +1445,18 @@
             </div>
         </div>
     </div>
+
+    <div id="unit-modal-overlay" class="modal-overlay" onclick="closeUnitProgress(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <button class="modal-close-btn" onclick="closeUnitProgress()">×</button>
+            <div class="modal-header">
+                <div class="modal-term-title">📊 単元別の習熟度</div>
+            </div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 10px;">単元をタップすると、その単元に切り替わります。正答率は「覚えてた／忘れてた」と4択の採点の合計です。</div>
+            <div id="unit-progress-body"></div>
+        </div>
+    </div>
+    <div id="toast" class="toast"></div>
 
     <script>
         // ===== 用語データの読み込み（試験ごとのファイル → 1つにまとめる） =====
@@ -1378,6 +1476,7 @@
                 item.localId = item.id;               // 画面に表示する番号（試験ごとの連番）
                 item.id = offset + item.localId;      // 内部で使う通し番号（記録の保存用）
                 item.bookKey = book.key;
+                item.relatedUids = (Array.isArray(item.related) ? item.related : []).map(r => offset + Number(r));
                 if (!item.unit) item.unit = UNCATEGORIZED_UNIT;
                 if (usedUids.has(item.id)) {
                     console.warn(`⚠️ IDが重複しています: ${book.name} ID.${item.localId}「${item.term}」と「${usedUids.get(item.id).term}」`);
@@ -1460,6 +1559,283 @@
             refreshAfterScopeChange();
         }
 
+        // ===================================================================
+        // 📅 間隔反復（忘れかけた頃に出題する）
+        //   採点が「覚えてた」なら間隔をのばし、「忘れてた」なら翌日に戻す。
+        //   記録： { 通し番号: { lv:段階, due:"次の出題日", ok:正解数, ng:不正解数, last:"最終採点日" } }
+        // ===================================================================
+        const SRS_KEY = "AP_STUDY_SRS";
+        const SRS_INTERVALS = [1, 3, 7, 14, 30, 60];   // 段階ごとの間隔（日）
+        let srsData = {};
+        try { srsData = JSON.parse(localStorage.getItem(SRS_KEY) || "{}") || {}; } catch (e) { srsData = {}; }
+
+        function localDateStr(offsetDays = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0");
+            return `${y}-${m}-${day}`;
+        }
+        function saveSrs() {
+            try { localStorage.setItem(SRS_KEY, JSON.stringify(srsData)); } catch (e) {}
+        }
+        function isDue(item) {
+            const r = srsData[item.id];
+            return !!(r && r.due && r.due <= localDateStr());
+        }
+        function getDueItems() {
+            return TERMS_DATA.filter(isDue);
+        }
+        // 採点を記録し、次の出題までの日数を返す
+        function recordGrade(item, correct) {
+            const r = srsData[item.id] || { lv: 0, ok: 0, ng: 0 };
+            if (correct) {
+                r.lv = Math.min((r.lv || 0) + 1, SRS_INTERVALS.length);
+                r.ok = (r.ok || 0) + 1;
+            } else {
+                r.lv = 0;
+                r.ng = (r.ng || 0) + 1;
+            }
+            const days = correct ? SRS_INTERVALS[r.lv - 1] : 1;
+            r.due = localDateStr(days);
+            r.last = localDateStr();
+            srsData[item.id] = r;
+            saveSrs();
+            updateDueCount();
+            return days;
+        }
+        function updateDueCount() {
+            const el = document.getElementById("due-count-text");
+            if (el) el.innerText = `${getDueItems().length}語`;
+            const opt = document.querySelector('#target-select option[value="due"]');
+            if (opt) opt.textContent = `0. 📅 今日の復習（${getDueItems().length}語）`;
+        }
+        function startDueReview() {
+            switchTab('card');
+            if (getDueItems().length === 0) {
+                showToast("🎉 今日の復習はありません");
+                return;
+            }
+            document.getElementById("target-select").value = "due";
+            onControlChange();
+        }
+        function leaveDueReview() {
+            document.getElementById("target-select").value = "all";
+            onControlChange();
+        }
+        function showToast(msg) {
+            const t = document.getElementById("toast");
+            if (!t) return;
+            t.innerText = msg;
+            t.classList.add("show");
+            clearTimeout(showToast._timer);
+            showToast._timer = setTimeout(() => t.classList.remove("show"), 1800);
+        }
+        function daysLabel(days) {
+            return days <= 1 ? "明日" : `${days}日後`;
+        }
+        // 暗記カードの自己採点
+        function gradeCurrent(correct) {
+            if (!currentItem) return;
+            const days = recordGrade(currentItem, correct);
+            showToast(correct ? `◯ 次は${daysLabel(days)}に出題します` : `✖ 明日もう一度出題します`);
+            nextCard(true);
+        }
+        function updateGradeUi() {
+            const format = document.getElementById("format-select").value;
+            const bar = document.getElementById("grade-bar");
+            const info = document.getElementById("grade-next-info");
+            const isQuiz = format.startsWith("quiz_");
+            if (bar) bar.style.display = (!isQuiz && currentItem) ? "flex" : "none";
+            if (info) {
+                const r = currentItem ? srsData[currentItem.id] : null;
+                if (!isQuiz && r) {
+                    info.style.display = "block";
+                    info.innerText = `これまで：◯${r.ok || 0}回・✖${r.ng || 0}回 ／ 予定していた出題日：${r.due}`;
+                } else {
+                    info.style.display = "none";
+                }
+            }
+        }
+        function showDueDoneMessage() {
+            currentItem = null;
+            quizState = null;
+            document.getElementById("question-label").innerText = "📅 今日の復習";
+            const qUnit = document.getElementById("question-unit");
+            if (qUnit) qUnit.style.display = "none";
+            const next = TERMS_DATA.map(t => srsData[t.id]).filter(r => r && r.due).map(r => r.due).sort()[0];
+            const graded = TERMS_DATA.filter(t => srsData[t.id]).length;
+            document.getElementById("question-text").innerHTML = `<div class="empty-scope-msg">🎉 今日の復習はすべて終わりました！<br>${
+                graded === 0 ? "まだ採点した用語がありません。ほかの出題範囲で解いて「◯ 覚えてた／✖ 忘れてた」を押すか、4択クイズに答えると、ここに復習が貯まっていきます。"
+                : `次の復習は <b>${escapeHtml(next || "-")}</b> です。（採点済み：${graded}語）`}
+                <div style="margin-top: 14px;"><button class="btn btn-next" style="display:inline-flex; flex:none; padding: 10px 18px;" onclick="leaveDueReview()">▶ 全件から出題を続ける</button></div></div>`;
+            document.getElementById("answer-main-text").innerHTML = "";
+            const details = document.getElementById("details-container");
+            if (details) details.innerHTML = "";
+            hideAnswer();
+            updateGradeUi();
+        }
+
+        // ===================================================================
+        // 🎯 4択クイズ：紛らわしい選択肢の選び方
+        //   ① データの「関連用語（related）」 ② 本文が似ている用語（2文字単位の類似度）
+        //   ③ 問題文に名前が出ている用語は除外（消去法で消せてしまうため）
+        //   上位6つ前後からランダムに3つ選ぶ（毎回同じ組み合わせにならないように）
+        // ===================================================================
+        const similarityCache = {};
+        function getSimilarityIndex(bookKey) {
+            if (similarityCache[bookKey]) return similarityCache[bookKey];
+            const items = ALL_TERMS.filter(t => t.bookKey === bookKey);
+            const grams = items.map(t => {
+                const text = [t.summary, t.keywords, t.details, t.exam].join(" ").replace(/[\s「」『』（）()・、。\/／：:＝=➔→\-.,]/g, "");
+                const m = new Map();
+                for (let i = 0; i < text.length - 1; i++) {
+                    const g = text.slice(i, i + 2);
+                    m.set(g, (m.get(g) || 0) + 1);
+                }
+                return m;
+            });
+            const df = new Map();
+            grams.forEach(m => m.forEach((_, g) => df.set(g, (df.get(g) || 0) + 1)));
+            const N = items.length;
+            const vectors = new Map();
+            grams.forEach((m, i) => {
+                const v = new Map();
+                let norm = 0;
+                m.forEach((c, g) => { const x = c * Math.log(N / df.get(g)); v.set(g, x); norm += x * x; });
+                vectors.set(items[i].id, { v, norm: Math.sqrt(norm) || 1 });
+            });
+            similarityCache[bookKey] = { items, vectors };
+            return similarityCache[bookKey];
+        }
+        function similarity(a, b, index) {
+            const va = index.vectors.get(a.id), vb = index.vectors.get(b.id);
+            if (!va || !vb) return 0;
+            let s = 0;
+            const [small, large] = va.v.size < vb.v.size ? [va, vb] : [vb, va];
+            small.v.forEach((x, g) => { const y = large.v.get(g); if (y) s += x * y; });
+            return s / (va.norm * vb.norm);
+        }
+        // 用語名（の一部）が文章に出てくるか
+        function termAppearsIn(text, item) {
+            const raw = String(text || "");
+            return getMaskTokens(item).some(token => {
+                token.re.lastIndex = 0;
+                let m;
+                while ((m = token.re.exec(raw)) !== null) {
+                    if (m[0].length === 0) { token.re.lastIndex++; continue; }
+                    if (isWordEdge(raw, m.index, m.index + m[0].length, token)) return true;
+                }
+                return false;
+            });
+        }
+        function pickDistractors(item, questionText) {
+            const index = getSimilarityIndex(item.bookKey);
+            const others = index.items.filter(t => t.id !== item.id && !termAppearsIn(questionText, t) && t.term !== item.term);
+            const byId = new Map(others.map(t => [t.id, t]));
+            const ranked = [];
+            const add = t => { if (t && !ranked.includes(t)) ranked.push(t); };
+            item.relatedUids.forEach(uid => add(byId.get(uid)));                       // ① 関連用語
+            others.filter(t => t.relatedUids.includes(item.id)).forEach(add);           //   逆向きの関連
+            others.map(t => ({ t, s: similarity(item, t, index) + (t.unit === item.unit ? 0.03 : 0) }))
+                  .sort((a, b) => b.s - a.s).forEach(x => add(x.t));                    // ② 似ている順
+            // 最も紛らわしい上位3つから2つ＋その次の4つから1つ（難しさを保ちつつ毎回少し変える）
+            const head = shuffleArray(ranked.slice(0, 3));
+            const tail = shuffleArray(ranked.slice(3, 7));
+            const picked = head.slice(0, 2).concat(tail.length ? tail.slice(0, 1) : head.slice(2, 3));
+            return picked.length >= 3 ? picked : ranked.slice(0, 3);
+        }
+        let quizState = null;   // { options:[item...], answered:bool }
+        function renderQuiz(format) {
+            const qText = document.getElementById("question-text");
+            const isDef = format === "quiz_def30";
+            const source = isDef ? String(currentItem.def30 || "").replace(/（\d+文字）\s*$/, "") : currentItem.summary;
+            const questionHtml = emphasizeQuotes(maskedQuestionHtml(source, currentItem), true);
+            const options = shuffleArray([currentItem, ...pickDistractors(currentItem, source)]);
+            quizState = { options, answered: false };
+            const marks = ["A", "B", "C", "D"];
+            qText.innerHTML = `<div class="quiz-question"><div class="masked-question">${questionHtml}</div>
+                <div class="quiz-options">${options.map((o, i) =>
+                    `<button class="quiz-option" onclick="answerQuiz(${i})"><span class="quiz-mark">${marks[i]}</span><span>${escapeHtml(o.term)}</span></button>`).join("")}
+                </div><div id="quiz-result" class="quiz-result"></div></div>`;
+        }
+        function answerQuiz(index) {
+            if (!quizState || quizState.answered || !currentItem) return;
+            quizState.answered = true;
+            const chosen = quizState.options[index];
+            const correct = chosen.id === currentItem.id;
+            document.querySelectorAll(".quiz-option").forEach((btn, i) => {
+                btn.disabled = true;
+                if (quizState.options[i].id === currentItem.id) btn.classList.add("correct");
+                else if (i === index) btn.classList.add("wrong");
+            });
+            const days = recordGrade(currentItem, correct);
+            const result = document.getElementById("quiz-result");
+            if (result) {
+                result.className = "quiz-result " + (correct ? "ok" : "ng");
+                result.innerText = correct ? `◯ 正解！（次は${daysLabel(days)}）` : `✖ 不正解…（明日もう一度出題）`;
+            }
+            showAnswer();
+        }
+
+        // ===================================================================
+        // 📊 単元ごとの習熟度
+        // ===================================================================
+        function openUnitProgress() {
+            const book = getCurrentBook();
+            if (!book) return;
+            const rows = [{ unit: "all", label: "すべての単元", items: book.terms }]
+                .concat(book.unitOrder.map(u => ({ unit: u, label: u, items: book.terms.filter(t => t.unit === u) })));
+            const today = localDateStr();
+            const html = rows.map(r => {
+                const n = r.items.length;
+                const m = r.items.filter(t => masteredIds.has(t.id)).length;
+                const f = r.items.filter(t => fuzzyIds.has(t.id) && !masteredIds.has(t.id)).length;
+                const due = r.items.filter(t => srsData[t.id] && srsData[t.id].due <= today).length;
+                let ok = 0, ng = 0;
+                r.items.forEach(t => { const s = srsData[t.id]; if (s) { ok += s.ok || 0; ng += s.ng || 0; } });
+                const graded = r.items.filter(t => srsData[t.id]).length;
+                const rate = ok + ng > 0 ? Math.round(ok / (ok + ng) * 100) : null;
+                const mp = n ? m / n * 100 : 0, fp = n ? f / n * 100 : 0;
+                const isCurrent = r.unit === currentUnit;
+                return `<button class="unit-row ${isCurrent ? "current" : ""}" onclick="selectUnitFromProgress('${r.unit === "all" ? "all" : encodeURIComponent(r.unit)}')">
+                    <div class="unit-row-head"><span>${escapeHtml(r.label)}${isCurrent ? "（選択中）" : ""}</span><span class="unit-pct">覚えた ${Math.round(mp)}%</span></div>
+                    <div class="unit-bar"><div class="m" style="width:${mp}%"></div><div class="f" style="left:${mp}%; width:${fp}%"></div></div>
+                    <div class="unit-row-sub">
+                        <span>全<b>${n}</b>語</span><span>✅<b>${m}</b></span><span>🤔<b>${f}</b></span>
+                        <span>📅 復習<b>${due}</b></span>
+                        <span class="${rate !== null && rate < 60 ? "weak" : ""}">正答率 ${rate === null ? "-" : rate + "%"}${graded ? `（${graded}語を採点）` : ""}</span>
+                    </div>
+                </button>`;
+            }).join("");
+            document.getElementById("unit-progress-body").innerHTML = html;
+            document.getElementById("unit-modal-overlay").style.display = "flex";
+        }
+        function closeUnitProgress(event) {
+            if (event) event.stopPropagation();
+            document.getElementById("unit-modal-overlay").style.display = "none";
+        }
+        function selectUnitFromProgress(encoded) {
+            stopContinuousReading();
+            currentUnit = encoded === "all" ? "all" : decodeURIComponent(encoded);
+            closeUnitProgress();
+            refreshAfterScopeChange();
+        }
+
+        // ===================================================================
+        // 🔗 関連用語のリンク
+        // ===================================================================
+        function relatedLinksHtml(item) {
+            const list = (item.relatedUids || []).map(findTermById).filter(Boolean);
+            if (!list.length) return "";
+            return `<div class="related-links">${list.map(r =>
+                `<button class="related-chip" onclick="event.stopPropagation(); openTermModal(${r.id}, true)">🔗 ${escapeHtml(r.term)}</button>`).join("")}</div>`;
+        }
+        const modalHistory = [];
+        function modalBack() {
+            const prev = modalHistory.pop();
+            if (prev != null) openTermModal(prev, false, true);
+        }
+
         function countInScope(idSet) {
             return TERMS_DATA.reduce((n, item) => n + (idSet.has(item.id) ? 1 : 0), 0);
         }
@@ -1538,6 +1914,8 @@
             renderScopeSelectors();
             applyExtraColumnUi();
             applyScope();
+            const targetSel = document.getElementById("target-select");
+            if (targetSel && targetSel.value === "due" && getDueItems().length === 0) targetSel.value = "all";
             if (TERM_BOOK_LIST.length === 0) {
                 document.getElementById("question-text").innerText = "⚠️ 用語データ(terms-*.js)を読み込めませんでした。";
             } else {
@@ -1567,10 +1945,10 @@
         });
 
         function checkStreakAndQuotaDate() {
-            const today = new Date().toISOString().slice(0, 10);
+            const today = localDateStr();
             
             if (lastDate !== today) {
-                const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+                const yesterday = localDateStr(-1);
                 if (lastDate !== yesterday && lastDate !== "") {
                     streakDays = 1;
                 } else if (lastDate === "") {
@@ -1588,7 +1966,7 @@
         }
 
         function incrementTodayStudyCount() {
-            const today = new Date().toISOString().slice(0, 10);
+            const today = localDateStr();
             if (lastDate !== today) {
                 checkStreakAndQuotaDate();
             }
@@ -2113,6 +2491,7 @@ function generateSmartClozeText(item, targetType) {
             if (barFillFuzzy) barFillFuzzy.style.width = `${fuzzyPercent}%`;
 
             updateStarBadge();
+            updateDueCount();
         }
 
         function updateStarBadge() {
@@ -2288,7 +2667,9 @@ function generateSmartClozeText(item, targetType) {
             const target = document.getElementById("target-select").value;
             let pool = TERMS_DATA;
 
-            if (target === "weak") {
+            if (target === "due") {
+                return getDueItems();
+            } else if (target === "weak") {
                 pool = TERMS_DATA.filter(item => !masteredIds.has(item.id));
                 if (pool.length === 0) {
                     alert("🎉 全ての用語を習得済みです！出題対象を『全件』に戻します。");
@@ -2340,11 +2721,21 @@ function generateSmartClozeText(item, targetType) {
             }
 
             const pool = getFilteredPool();
+            if (document.getElementById("target-select").value === "due" && (!pool || pool.length === 0)) {
+                showDueDoneMessage();
+                return;
+            }
             if (!pool || pool.length === 0) return;
 
             const order = document.getElementById("order-select").value;
             const format = document.getElementById("format-select").value;
             const currentConfigKey = `${document.getElementById("target-select").value}_${order}`;
+            if (document.getElementById("target-select").value === "due") {
+                // 採点済みの用語は対象から外れるので、毎回最新の一覧から選ぶ
+                shuffledDeck = shuffledDeck.filter(t => pool.includes(t));
+                if (lastTargetConfig === currentConfigKey) deckIndex = Math.min(deckIndex, shuffledDeck.length);
+                currentOrderedIndex = Math.min(currentOrderedIndex, pool.length);
+            }
 
             if (order === "random") {
                 if (lastTargetConfig !== currentConfigKey || deckIndex >= shuffledDeck.length || shuffledDeck.length === 0) {
@@ -2403,6 +2794,12 @@ function generateSmartClozeText(item, targetType) {
                 ansMainText.innerHTML = `<div class="masked-question">${richText(currentItem.summary, true)}</div>`;
                 ansTitle.innerText = "💡 正解（2行要約メモ）& 詳細解説";
                 ansMask.innerText = "🙈 タップ / クリックで全項目の正解・詳細解説を表示します";
+            } else if (format === "quiz_summary" || format === "quiz_def30") {
+                qLabel.innerText = format === "quiz_def30" ? "🎯 この30字定義が表す用語はどれ？" : "🎯 この2行要約が表す用語はどれ？";
+                renderQuiz(format);
+                ansMainText.innerHTML = escapeHtml(currentItem.term);
+                ansTitle.innerText = "💡 正解（用語）& 詳細解説";
+                ansMask.innerText = "👆 選択肢を選ぶと、正解と詳細解説が表示されます";
             } else if (format === "term_details_blank") {
                 qLabel.innerText = "🧩 詳細役割の【❓】をタップして穴埋めを解いてください";
                 const cloze = generateSmartClozeText(currentItem, 'details');
@@ -2415,9 +2812,11 @@ function generateSmartClozeText(item, targetType) {
             const qUnit = document.getElementById("question-unit");
             if (qUnit) qUnit.innerText = currentItem.unit || "";
 
+            if (!format.startsWith("quiz_")) quizState = null;
             renderDetailsContainer(format, currentItem);
 
             hideAnswer();
+            updateGradeUi();
             updateStarButtonState();
             updateMasterButtonState();
             updateFuzzyButtonState();
@@ -2527,10 +2926,22 @@ function generateSmartClozeText(item, targetType) {
                     </div>`;
             }
 
+            const related = relatedLinksHtml(item);
+            if (related) {
+                html += `
+                    <div class="detail-item">
+                        <div class="detail-item-title">🔗 関連用語・使い分け（タップで詳細）</div>
+                        ${related}
+                    </div>`;
+            }
             detailsContainer.innerHTML = html;
         }
 
         function toggleAnswer() {
+            if (!isAnswerVisible && quizState && !quizState.answered) {
+                showToast("👆 先に選択肢を選んでください");
+                return;
+            }
             if (isAnswerVisible) {
                 hideAnswer();
             } else {
@@ -2541,7 +2952,7 @@ function generateSmartClozeText(item, targetType) {
         // 単元タグの表示切り替え
         // 「要約／詳細説明／キーワード ➔ 用語」の出題では、単元名（例：〜（VPC・Route 53…））が
         // ヒントになってしまうため、正解を表示するまで隠す
-        const TERM_ANSWER_FORMATS = ["summary_term", "details_term", "keywords_term"];
+        const TERM_ANSWER_FORMATS = ["summary_term", "details_term", "keywords_term", "quiz_summary", "quiz_def30"];
         function updateQuestionUnitTag() {
             const qUnit = document.getElementById("question-unit");
             if (!qUnit) return;
@@ -2695,9 +3106,16 @@ function generateSmartClozeText(item, targetType) {
         }
 
 /* --- 🪟 モーダルパネル表示制御（学習効率重視の並び順） --- */
-function openTermModal(id) {
+function openTermModal(id, fromRelated = false, isBack = false) {
     const item = findTermById(id);
     if (!item) return;
+    const overlay = document.getElementById("term-modal-overlay");
+    const isOpen = overlay && overlay.style.display === "flex";
+    if (!isOpen) modalHistory.length = 0;
+    if (fromRelated && isOpen && openTermModal.currentId != null && !isBack) modalHistory.push(openTermModal.currentId);
+    openTermModal.currentId = id;
+    const backBtn = document.getElementById("modal-back-btn");
+    if (backBtn) backBtn.style.display = modalHistory.length ? "inline-block" : "none";
 
     document.getElementById("modal-term-title").innerText = `ID.${item.localId} ${item.term}`;
     
@@ -2724,9 +3142,12 @@ function openTermModal(id) {
             <div class="detail-item-title">${title}</div>
             <div class="detail-item-content">${richText(text || '-', !!hideBrackets)}</div>
         </div>`).join('')}
+        ${relatedLinksHtml(item) ? `<div class="detail-item"><div class="detail-item-title">🔗 関連用語・使い分け（タップで詳細）</div>${relatedLinksHtml(item)}</div>` : ''}
     `;
 
     document.getElementById("term-modal-overlay").style.display = "flex";
+    const content = document.querySelector("#term-modal-overlay .modal-content");
+    if (content) content.scrollTop = 0;
 }
 
         function closeTermModal(event) {
@@ -2919,6 +3340,7 @@ function openTermModal(id) {
                 todayCount: todayCount,
                 dailyTargetQuota: dailyTargetQuota,
                 speechVolume: speechVolume,
+                srs: srsData,
                 exportDate: new Date().toISOString()
             };
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportObj));
@@ -2950,6 +3372,10 @@ function openTermModal(id) {
                     if (Array.isArray(imported.fuzzy)) {
                         fuzzyIds = new Set(imported.fuzzy);
                         localStorage.setItem(FUZZY_STORAGE_KEY, JSON.stringify(Array.from(fuzzyIds)));
+                    }
+                    if (imported.srs && typeof imported.srs === "object") {
+                        srsData = imported.srs;
+                        saveSrs();
                     }
                     if (typeof imported.streakDays === "number") {
                         streakDays = imported.streakDays;
