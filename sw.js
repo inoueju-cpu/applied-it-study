@@ -1,5 +1,5 @@
 // バージョンを上げると古いキャッシュが削除されます（ファイル構成を変えたときなど）
-const CACHE_NAME = 'ap-study-app-v3';
+const CACHE_NAME = 'ap-study-app-v4';
 
 // 必ずキャッシュするファイル（試験を追加したら terms-xxx.js をここにも追記）
 const CORE_FILES = [
@@ -13,7 +13,9 @@ const CORE_FILES = [
 // 無くても動くファイル（存在しなくてもインストールを失敗させない）
 const OPTIONAL_FILES = [
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './追加用プロンプト_AWS_SAA.txt',   // 「調べる」タブで AI に送るルール
+  './追加用プロンプト_応用情報.txt'
 ];
 
 self.addEventListener('install', event => {

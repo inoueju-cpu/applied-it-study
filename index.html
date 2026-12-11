@@ -2,10 +2,10 @@
 <html lang="ja">
 <head>
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#1f4e78">
+    <meta name="theme-color" content="#1b2a41">
 
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>資格 用語マスター Webアプリ</title>
     <style>
         :root {
@@ -146,6 +146,10 @@
             color: var(--primary);
             border: 1px dashed var(--secondary);
         }
+
+        .stats-row { gap: 6px; white-space: nowrap; padding: 6px 10px; }
+        .stats-row .stat-item { display: inline-flex; align-items: center; gap: 2px; }
+        .stats-row .unit-progress-btn { padding: 2px 8px; flex-shrink: 0; }
 
         body.dark-mode .streak-container {
             color: #81a1c1;
@@ -1057,6 +1061,8 @@
         .grade-btn.ng { color: #c0392b; border-color: #c0392b; }
         .grade-btn.ok { color: var(--master-green); border-color: var(--master-green); }
         .grade-btn:active { transform: translateY(1px); }
+        .grade-btn.ng.selected { background: #c0392b; color: #fff; }
+        .grade-btn.ok.selected { background: var(--master-green); color: #fff; }
         .grade-next-info { font-size: 0.72rem; color: var(--text-muted); text-align: center; margin: -6px 0 10px; }
         .toast {
             position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
@@ -1118,6 +1124,477 @@
         body.dark-mode .modal-back-btn { color: #9ec5ff; }
 
         .empty-scope-msg { font-size: 0.95rem; font-weight: normal; line-height: 1.8; color: var(--text-muted); }
+
+        /* =====================================================================
+           🎨 スマホ操作性・デザイン調整（デザイン版）
+           ・機能は変えず、見た目と指の届きやすさだけを調整
+           ・タブは画面下（親指で届く位置）、「次の問題へ」などの操作ボタンも下に固定
+           ・「」の重要語は蛍光ペン（マーカー）風に
+           ===================================================================== */
+        :root {
+            --ink: #1b2a41;
+            --primary: #1b2a41;
+            --primary-dark: #121d2e;
+            --secondary: #2f5fb3;
+            --link: #2f5fb3;
+            --accent: #c8323c;
+            --bg-light: #f3f5f8;
+            --card-bg: #ffffff;
+            --text-main: #1f2633;
+            --text-muted: #6b7383;
+            --border-color: #dde2ea;
+            --master-green: #1f8a5b;
+            --fuzzy: #c97c06;
+            --expand-bg: #eef3fb;
+            --marker: #ffe36e;
+            --header-height: 44px;
+            --nav-h: 58px;
+            --action-h: 62px;
+            --safe-b: env(safe-area-inset-bottom, 0px);
+            --r-sm: 8px;
+            --r-md: 12px;
+            --r-lg: 16px;
+        }
+        body.dark-mode {
+            --ink: #e6e9ef;
+            --primary: #1d2738;
+            --primary-dark: #141b27;
+            --secondary: #3f68b5;
+            --link: #8fb0ec;
+            --accent: #ff7d86;
+            --bg-light: #10141b;
+            --card-bg: #181e27;
+            --text-main: #e4e8ef;
+            --text-muted: #9aa3b2;
+            --border-color: #2a3240;
+            --expand-bg: #1c2636;
+            --marker: rgba(255, 214, 10, 0.32);
+            --master-green: #35a874;
+            --fuzzy: #e9a23b;
+        }
+
+        html { -webkit-text-size-adjust: 100%; }
+        body {
+            -webkit-tap-highlight-color: transparent;
+            font-feature-settings: "palt" 0;
+            letter-spacing: 0.01em;
+        }
+        :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+        button, select, input { touch-action: manipulation; }
+
+        /* ---------- ヘッダー：細く、落ち着いた単色に ---------- */
+        header {
+            background: var(--primary);
+            box-shadow: none;
+            padding: 0 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        header h1 {
+            font-size: clamp(0.82rem, 3.6vw, 1.05rem);
+            font-feature-settings: "palt" 1;
+            letter-spacing: 0.02em;
+        }
+
+        /* ---------- タブ（PC：上部） ---------- */
+        .nav-tabs { background: var(--primary); box-shadow: none; }
+        .tab-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+        .tab-btn.active { background: transparent; border-bottom-color: var(--marker); }
+        .badge-count { padding: 0 6px; font-size: 0.68rem; line-height: 1.5; min-width: 1.5em; text-align: center; }
+
+        /* ---------- 選択欄：枠を細く、矢印をそろえる ---------- */
+        select {
+            -webkit-appearance: none; appearance: none;
+            border: 1px solid var(--border-color);
+            border-radius: var(--r-sm);
+            padding-right: 20px !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236b7383' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 7px center;
+            font-weight: 600;
+        }
+        select:focus { border-color: var(--link); }
+        body.dark-mode select {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa3b2' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+        }
+
+        /* ---------- 進み具合：囲み線をやめて1枚に ---------- */
+        .progress-panel {
+            border-radius: var(--r-md);
+            box-shadow: none;
+            padding: 10px 12px 12px;
+            margin-bottom: 10px;
+        }
+        .stats-row {
+            background: transparent;
+            border: none;
+            padding: 0;
+            margin-bottom: 8px;
+            color: var(--text-main);
+        }
+        body.dark-mode .stats-row { color: var(--text-main); }
+        .stats-row .stat-item { font-variant-numeric: tabular-nums; }
+        .due-chip { color: var(--link); border-bottom-color: var(--link); }
+        body.dark-mode .due-chip, body.dark-mode .unit-progress-btn { color: var(--link); border-color: var(--link); }
+        .unit-progress-btn { color: var(--link); border-color: var(--link); }
+        .progress-header {
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 5px;
+            font-variant-numeric: tabular-nums;
+        }
+        .progress-bar-bg { height: 6px; border-radius: 3px; background-color: var(--border-color); }
+        .progress-bar-fill { background: var(--master-green); }
+        .progress-bar-fill-fuzzy { background: var(--fuzzy); }
+
+        /* ---------- 出題設定：箱をやめて3つ並びに ---------- */
+        .card-control-panel {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            padding: 0;
+            margin-bottom: 12px;
+        }
+        label { color: var(--text-muted); font-weight: 600; }
+        body.dark-mode label { color: var(--text-muted); }
+
+        /* ---------- ボタン類 ---------- */
+        .btn { box-shadow: none; border-radius: var(--r-md); transition: background-color 0.15s, color 0.15s, transform 0.1s; }
+        .btn .bl small { font-weight: 600; opacity: 0.85; }
+        .btn-next { background: var(--ink); color: #fff; }
+        body.dark-mode .btn-next { background: var(--secondary); }
+        .btn-master { border-width: 1.5px; }
+        .btn-fuzzy { color: var(--fuzzy); border: 1.5px solid var(--fuzzy); }
+        .btn-fuzzy.fuzzied { background-color: var(--fuzzy); color: #fff; }
+        .btn-star { border-width: 1.5px; }
+        body.dark-mode .btn-star.starred { color: #1a1a1a; }
+
+        /* ---------- 問題・正解：カード1枚ずつに ---------- */
+        .box, .ans-box {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: var(--r-lg);
+            padding: 12px 14px 16px;
+            margin-bottom: 12px;
+        }
+        .box:not(.ans-box) { border-bottom: 1px solid var(--border-color); }
+        .ans-box { padding-top: 12px; margin-bottom: 16px; }
+        .box-title { margin-bottom: 6px; }
+        .box-title > span:first-child { min-width: 0; flex: 1; overflow: hidden; }
+        #question-label, #ans-title-text { font-size: 0.74rem; }
+        #question-label { color: var(--text-muted); }
+        body.dark-mode .box-title { color: var(--text-muted); }
+        .ans-box .box-title { color: var(--accent); }
+        .audio-btn {
+            border-radius: 999px;
+            padding: 3px 8px;
+            background: var(--bg-light);
+            border-color: transparent;
+            color: var(--text-muted);
+        }
+        .btn-toggle-ans { background: var(--bg-light) !important; color: var(--text-muted) !important; border-radius: 999px !important; }
+
+        .box-body { line-height: 1.75; }
+        /* 用語だけの問題は大きく、文章の問題は左揃えで読みやすく */
+        #question-text:not(:has(div)) { font-size: 1.4rem; letter-spacing: 0.01em; font-feature-settings: "palt" 1; min-height: 96px; }
+        .masked-question { text-align: left; align-self: stretch; }
+        .cloze-term-title { font-size: 1.15rem; color: var(--ink); font-feature-settings: "palt" 1; }
+        body.dark-mode .cloze-term-title { color: var(--ink); }
+        #question-text > div[style*="dashed"] {
+            background: var(--bg-light) !important;
+            border: none !important;
+            border-radius: var(--r-md) !important;
+            padding: 14px 14px !important;
+            line-height: 2.05 !important;
+        }
+        #answer-main-text {
+            border-bottom: 1px solid var(--border-color) !important;
+            margin-bottom: 4px !important;
+            border-radius: 0 !important;
+        }
+
+        /* 「」の重要語：蛍光ペンを引いたように */
+        .q-em,
+        .box-body .q-em, #answer-main-text .q-em,
+        body.dark-mode .box-body .q-em, body.dark-mode #answer-main-text .q-em {
+            color: inherit;
+            font-weight: 700;
+            background: linear-gradient(transparent 62%, var(--marker) 62%, var(--marker) 94%, transparent 94%);
+            padding: 0 1px;
+            -webkit-box-decoration-break: clone;
+            box-decoration-break: clone;
+        }
+
+        table .q-em { background: none; padding: 0; }
+
+        /* 穴埋め：黒い付箋 → めくると蛍光ペン */
+        .cloze-blank {
+            background-color: var(--ink);
+            color: var(--card-bg);
+            border-radius: 6px;
+            box-shadow: none;
+            padding: 1px 10px;
+            min-width: 3em;
+            line-height: 1.6;
+        }
+        body.dark-mode .cloze-blank { background-color: #3a4558; color: #e6e9ef; }
+        .cloze-blank.revealed {
+            background-color: var(--marker);
+            color: var(--text-main);
+            border: none;
+        }
+
+        /* 正解を隠すカバー */
+        .mask-overlay {
+            background-color: var(--bg-light);
+            border: 1.5px dashed var(--border-color);
+            border-radius: var(--r-md) !important;
+            min-height: 104px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.88rem;
+            line-height: 1.6;
+            color: var(--text-muted);
+        }
+        .mask-overlay:active { background-color: var(--expand-bg); }
+
+        /* 自己採点 */
+        .grade-bar { background: transparent; border: none; padding: 0; margin: 2px 0 12px; }
+        .grade-btn { min-height: 46px; border-radius: var(--r-md); border-width: 1.5px; }
+        .grade-btn.ng { color: var(--accent); border-color: var(--accent); }
+        .grade-btn.ng.selected { background: var(--accent); color: #fff; }
+        .grade-btn.ok { color: var(--master-green); border-color: var(--master-green); }
+        .grade-btn.ok.selected { background: var(--master-green); color: #fff; }
+
+        /* 解説：小さな箱を並べず、区切り線で読み進める */
+        .details-container { gap: 0; margin-top: 4px; }
+        .detail-item {
+            background: transparent;
+            border: none;
+            border-top: 1px solid var(--border-color);
+            border-radius: 0;
+            box-shadow: none;
+            padding: 12px 2px;
+        }
+        .detail-item:first-child { border-top: none; }
+        .detail-item-title { font-size: 0.78rem; color: var(--link); margin-bottom: 4px; }
+        body.dark-mode .detail-item-title { color: var(--link); }
+        .detail-item-content { line-height: 1.8; }
+
+        /* 4択（問題文と選択肢の間の余計な空白行をなくす） */
+        .quiz-question { white-space: normal; }
+        .quiz-question .masked-question { white-space: pre-wrap; }
+        .quiz-options { gap: 8px; }
+        .quiz-option {
+            border: 1.5px solid var(--border-color);
+            border-radius: var(--r-md);
+            min-height: 50px;
+            padding: 12px 12px;
+            align-items: center;
+            font-weight: 600;
+        }
+        .quiz-option .quiz-mark {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 1.7em; height: 1.7em; min-width: 1.7em; border-radius: 50%;
+            background: var(--bg-light); color: var(--link); font-size: 0.82rem;
+        }
+        .quiz-option.correct .quiz-mark { background: var(--master-green); color: #fff; }
+        .quiz-option.wrong .quiz-mark { background: var(--accent); color: #fff; }
+        .quiz-option.wrong { border-color: var(--accent); }
+        .quiz-result.ng { color: var(--accent); }
+
+        /* 単元タグ・関連用語 */
+        .question-unit-tag { border-radius: 999px; padding: 0 8px; }
+
+        /* ---------- 用語辞書・復習 ---------- */
+        .search-bar { border-width: 1px; border-radius: var(--r-sm); }
+        .table-wrapper { border-radius: var(--r-md); box-shadow: none; }
+        th { background-color: var(--primary); border-bottom-color: var(--primary-dark); }
+        .sub-tab-btn { border-radius: 999px; }
+        .audio-player-panel { box-shadow: none !important; border-radius: var(--r-md) !important; }
+
+        /* ---------- 設定 ---------- */
+        .setting-section { box-shadow: none; border-radius: var(--r-lg); }
+        .setting-section h3 { color: var(--ink); }
+        body.dark-mode .setting-section h3 { color: var(--ink); }
+
+        /* ---------- モーダル ---------- */
+        .modal-content { border-radius: var(--r-lg); box-shadow: 0 12px 32px rgba(10, 20, 40, 0.28); }
+        .toast { background: var(--ink); color: var(--card-bg); }
+        body.dark-mode .toast { background: #e6e9ef; color: #10141b; }
+
+        /* =====================================================================
+           📱 スマホ（幅768px以下）
+           ===================================================================== */
+        @media (max-width: 768px) {
+            body { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 16px); }
+            .container { margin: 10px auto; padding: 0 12px; }
+
+            /* タブを画面下へ（親指で届く位置） */
+            .nav-tabs {
+                position: fixed;
+                top: auto; bottom: 0; left: 0; right: 0;
+                height: calc(var(--nav-h) + var(--safe-b));
+                padding-bottom: var(--safe-b);
+                background: var(--card-bg);
+                border-top: 1px solid var(--border-color);
+                z-index: 1500;
+            }
+            .tab-btn {
+                max-width: none;
+                flex-direction: column;
+                gap: 3px;
+                padding: 7px 2px 6px;
+                font-size: 0.64rem;
+                font-weight: 700;
+                color: var(--text-muted);
+                border-bottom: none;
+                position: relative;
+            }
+            .tab-btn .tab-ico { font-size: 1.2rem; line-height: 1; filter: grayscale(1); opacity: 0.55; }
+            .tab-btn.active { color: var(--ink); border-bottom: none; background: transparent; }
+            .tab-btn.active .tab-ico { filter: none; opacity: 1; }
+            .tab-btn.active .tab-label {
+                background: linear-gradient(transparent 55%, var(--marker) 55%);
+                padding: 0 3px;
+            }
+            .tab-btn .badge-count { position: absolute; top: 4px; left: calc(50% + 8px); margin: 0; }
+
+            /* 試験・単元：見出しを省いて1行に */
+            .scope-panel { margin-bottom: 10px; gap: 8px; }
+            .scope-panel label,
+            .card-control-panel label {
+                position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+            }
+            select { padding: 8px 6px; font-size: 0.74rem; min-height: 38px; }
+            .card-control-panel { gap: 6px; padding: 0; }
+
+            /* 進み具合 */
+            .stats-row { font-size: 0.78rem; }
+
+            /* 操作ボタンを下に固定（どこまでスクロールしても押せる） */
+            #tab-card { padding-bottom: calc(var(--action-h) + 4px); }
+            #tab-card .action-bar {
+                position: fixed;
+                left: 0; right: 0;
+                bottom: calc(var(--nav-h) + var(--safe-b));
+                z-index: 1400;
+                margin: 0;
+                padding: 8px 12px;
+                gap: 6px;
+                background: var(--bg-light);
+                border-top: 1px solid var(--border-color);
+            }
+            #tab-card .action-bar .btn {
+                height: 46px;
+                padding: 0 2px;
+                font-size: 0.66rem;
+                flex-direction: column;
+                gap: 1px;
+                line-height: 1.15;
+            }
+            #tab-card .action-bar .btn .bi { font-size: 0.95rem; line-height: 1; }
+            #tab-card .action-bar .btn .bl small { display: none; }
+            #tab-card .action-bar .btn-next { flex: 1.6; flex-direction: row; font-size: 0.9rem; gap: 4px; }
+
+            /* 問題・正解 */
+            .box, .ans-box { padding: 12px 12px 14px; }
+            .box-body { font-size: 0.98rem; padding: 8px 2px; }
+            #question-text:not(:has(div)) { font-size: 1.3rem; }
+            .ans-box .box-body { font-size: 1rem; }
+            .detail-item-content { font-size: 0.86rem; }
+
+            /* 用語辞書：下のタブの分だけ表の高さを調整 */
+            .table-wrapper { max-height: calc(100dvh - var(--header-height) - var(--nav-h) - var(--safe-b) - 118px); }
+
+            /* モーダルは下から出るシートに */
+            .modal-overlay { align-items: flex-end; padding: 0; }
+            .modal-content {
+                max-height: 90dvh;
+                border-radius: 18px 18px 0 0;
+                border-bottom: none;
+                padding: 18px 16px calc(20px + var(--safe-b));
+                animation: sheetUp 0.22s ease-out;
+            }
+            .toast { bottom: calc(var(--nav-h) + var(--action-h) + var(--safe-b) + 14px); }
+        }
+        @keyframes sheetUp {
+            from { transform: translateY(40px); opacity: 0.6; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+        }
+
+        /* ===== 🔎 調べるタブ ===== */
+        .lookup-section h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .lookup-book-tag, .lookup-count {
+            font-size: 0.7rem; font-weight: 700; color: var(--link); background: var(--expand-bg);
+            border-radius: 999px; padding: 1px 10px;
+        }
+        .lookup-input {
+            width: 100%; padding: 12px 14px; font-size: 1rem; border: 1.5px solid var(--border-color);
+            border-radius: var(--r-md); background: var(--card-bg); color: var(--text-main); outline: none;
+            -webkit-appearance: none; appearance: none;
+        }
+        .lookup-input:focus { border-color: var(--link); }
+        .lookup-results { margin: 10px 0 12px; }
+        .lookup-results:empty { margin: 4px 0; }
+        .lookup-status { font-size: 0.86rem; font-weight: 700; margin-bottom: 6px; }
+        .lookup-status.found { color: var(--master-green); }
+        .lookup-status.new { color: var(--link); }
+        .lookup-status.warn { color: var(--accent); }
+        .lookup-sub { font-size: 0.74rem; color: var(--text-muted); font-weight: 700; margin: 10px 0 6px; }
+        .lookup-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .lookup-chips .related-chip small { opacity: 0.7; margin-left: 2px; }
+        .lookup-more { font-size: 0.72rem; color: var(--text-muted); align-self: center; }
+        .lookup-wide-btn { width: 100%; min-height: 48px; margin-top: 4px; }
+        .lookup-hint { margin-top: 8px; }
+        .lookup-note { font-size: 0.8rem; line-height: 1.7; margin-top: 8px; color: var(--text-main); }
+        .lookup-note:empty { display: none; }
+        .lookup-sub-btns { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+        .lookup-sub-btn {
+            flex: 1 1 30%; min-height: 40px; background: var(--bg-light); color: var(--text-main);
+            border: 1px solid var(--border-color); font-size: 0.74rem; white-space: normal; line-height: 1.3;
+        }
+        .import-textarea {
+            width: 100%; margin: 10px 0 6px; padding: 10px 12px; border: 1.5px solid var(--border-color);
+            border-radius: var(--r-md); background: var(--card-bg); color: var(--text-main);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.74rem; line-height: 1.5; resize: vertical;
+        }
+        .import-preview { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+        .import-item {
+            display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border-color);
+            border-radius: var(--r-md); background: var(--card-bg); cursor: pointer; font-weight: normal; white-space: normal; color: var(--text-main);
+        }
+        .import-item.has-error { border-color: var(--accent); cursor: default; }
+        .import-item input { margin-top: 4px; width: 18px; height: 18px; flex-shrink: 0; }
+        .import-item-body { min-width: 0; }
+        .import-item-title { font-weight: 700; font-size: 0.9rem; }
+        .import-item-meta { font-size: 0.72rem; color: var(--text-muted); margin: 2px 0 4px; }
+        .import-msg { font-size: 0.74rem; line-height: 1.5; color: var(--fuzzy); }
+        .import-msg.error { color: var(--accent); }
+        .custom-term-row { display: flex; gap: 6px; align-items: stretch; margin-bottom: 6px; }
+        .custom-term-name {
+            flex: 1; text-align: left; padding: 8px 12px; border: 1px solid var(--border-color); border-radius: var(--r-sm);
+            background: var(--card-bg); color: var(--text-main); font-weight: 700; font-size: 0.84rem; cursor: pointer;
+        }
+        .custom-term-name small { display: block; font-weight: 600; font-size: 0.7rem; color: var(--text-muted); }
+        .custom-term-del {
+            width: 44px; border: 1px solid var(--border-color); border-radius: var(--r-sm); background: var(--bg-light); cursor: pointer;
+        }
+        .ai-project-urls { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+        .ai-project-label { white-space: normal; font-size: 0.76rem; overflow: visible; }
+        .ai-project-input {
+            display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font-size: 0.8rem; border: 1px solid var(--border-color);
+            border-radius: var(--r-sm); background: var(--card-bg); color: var(--text-main);
+        }
+        @media (max-width: 768px) {
+            .tab-btn { font-size: 0.6rem; }
+            .tab-btn .tab-ico { font-size: 1.15rem; }
+            .lookup-section { padding: 14px 14px; }
+        }
     </style>
 </head>
 <body>
@@ -1130,10 +1607,11 @@
     </header>
 
     <div class="nav-tabs">
-        <button class="tab-btn active" onclick="switchTab('card')">🎯 暗記カード</button>
-        <button class="tab-btn" onclick="switchTab('master')">📚 用語辞書</button>
-        <button class="tab-btn" onclick="switchTab('review')">🔄 復習 <span id="star-badge" class="badge-count">0</span></button>
-        <button class="tab-btn" onclick="switchTab('settings')">⚙️ 設定・データ</button>
+        <button class="tab-btn active" onclick="switchTab('card')"><span class="tab-ico">🎯</span><span class="tab-label">暗記カード</span></button>
+        <button class="tab-btn" onclick="switchTab('master')"><span class="tab-ico">📚</span><span class="tab-label">用語辞書</span></button>
+        <button class="tab-btn" onclick="switchTab('lookup')"><span class="tab-ico">🔎</span><span class="tab-label">調べる</span></button>
+        <button class="tab-btn" onclick="switchTab('review')"><span class="tab-ico">🔄</span><span class="tab-label">復習</span><span id="star-badge" class="badge-count">0</span></button>
+        <button class="tab-btn" onclick="switchTab('settings')"><span class="tab-ico">⚙️</span><span class="tab-label">設定・データ</span></button>
     </div>
 
     <div class="container">
@@ -1153,13 +1631,11 @@
         <!-- ================= 🎯 暗記カードタブ ================= -->
         <div id="tab-card" class="tab-content active">
             <div class="progress-panel">
-                <div class="streak-container">
-                    <span>🔥 連続学習: <span id="streak-days-text">0日目</span></span>
-                    <span>🎯 今日の目標: <span id="today-quota-text">0 / 10語</span></span>
-                </div>
-                <div class="streak-container" style="margin-top: 4px;">
-                    <span>📅 今日の復習: <span id="due-count-text" class="due-chip" onclick="startDueReview()">0語</span></span>
-                    <button class="unit-progress-btn" onclick="openUnitProgress()">📊 単元別の習熟度</button>
+                <div class="streak-container stats-row">
+                    <span class="stat-item" title="連続学習日数">🔥<span id="streak-days-text">0日目</span></span>
+                    <span class="stat-item" title="今日の目標（ノルマ）">🎯<span id="today-quota-text">0/10語</span></span>
+                    <span class="stat-item" title="今日の復習（タップで開始）" onclick="startDueReview()" style="cursor:pointer;">📅復習<span id="due-count-text" class="due-chip">0語</span></span>
+                    <button class="unit-progress-btn" onclick="openUnitProgress()">📊単元別</button>
                 </div>
 
                 <div class="progress-header">
@@ -1175,7 +1651,7 @@
             <div class="card-control-panel">
                 <div>
                     <label for="format-select">⚙️ 出題形式</label>
-                    <select id="format-select" onchange="onControlChange()">
+                    <select id="format-select" onchange="onFormatChange()">
                         <optgroup label="通常モード">
                             <option value="term_summary">1. 用語 ➔ 2行要約</option>
                             <option value="summary_term">2. 2行要約 ➔ 用語</option>
@@ -1206,7 +1682,7 @@
                 </div>
                 <div>
                     <label for="order-select">🔢 出題順序</label>
-                    <select id="order-select" onchange="onControlChange()">
+                    <select id="order-select" onchange="onOrderChange()">
                         <option value="random">🎲 ランダム出題</option>
                         <option value="id-asc">🔢 ID順 (1 ➔ 末尾)</option>
                         <option value="id-desc">🔢 ID逆順 (末尾 ➔ 1)</option>
@@ -1216,9 +1692,9 @@
 
             <div class="action-bar">
                 <button class="btn btn-next" onclick="nextCard(true)">▶ 次の問題へ</button>
-                <button id="master-toggle-btn" class="btn btn-master" onclick="toggleCurrentMaster()">☑️ 覚えた</button>
-                <button id="fuzzy-toggle-btn" class="btn btn-fuzzy" onclick="toggleCurrentFuzzy()">🤔 あいまい</button>
-                <button id="star-toggle-btn" class="btn btn-star" onclick="toggleCurrentStar()">☆ 要復習</button>
+                <button id="master-toggle-btn" class="btn btn-master" onclick="toggleCurrentMaster()"><span class="bi">☑️</span><span class="bl">覚えた</span></button>
+                <button id="fuzzy-toggle-btn" class="btn btn-fuzzy" onclick="toggleCurrentFuzzy()"><span class="bi">🤔</span><span class="bl">あいまい</span></button>
+                <button id="star-toggle-btn" class="btn btn-star" onclick="toggleCurrentStar()"><span class="bi">☆</span><span class="bl">要復習</span></button>
             </div>
 
             <div class="box">
@@ -1283,6 +1759,38 @@
         </table>
     </div>
 </div>
+
+        <!-- ================= 🔎 調べる（AIで用語を追加）タブ ================= -->
+        <div id="tab-lookup" class="tab-content">
+            <div class="setting-section lookup-section">
+                <h3>🔎 用語を調べる <span class="lookup-book-tag" id="lookup-book"></span></h3>
+                <div class="lookup-search-row">
+                    <input type="search" id="lookup-input" class="lookup-input" placeholder="気になる用語（例：Amazon MQ）" autocomplete="off" oninput="runLookup()" onkeydown="if(event.key==='Enter'){event.preventDefault(); runLookup(); this.blur();}">
+                </div>
+                <div id="lookup-results" class="lookup-results"></div>
+                <button class="btn btn-next lookup-wide-btn" onclick="askAi()">🤖 <span id="lookup-ai-btn-label">Claude で調べる</span></button>
+                <div class="setting-desc lookup-hint" id="lookup-hint"></div>
+                <div class="lookup-note" id="lookup-note"></div>
+                <div class="lookup-sub-btns">
+                    <button class="btn lookup-sub-btn" onclick="copyAiRequest()">📋 依頼文をコピー</button>
+                    <button class="btn lookup-sub-btn" onclick="copyAddCommand()">📋「アプリに追加お願い」</button>
+                    <button class="btn lookup-sub-btn" onclick="openAiApp()">↗ <span id="lookup-open-label">Claude を開く</span></button>
+                </div>
+            </div>
+
+            <div class="setting-section lookup-section">
+                <h3>📥 AIの出力を取り込む</h3>
+                <div class="setting-desc">AI に「アプリに追加お願い」と送ると出てくるコード（{ "id": … } の部分）を、そのまま貼り付けてください。複数の用語をまとめて貼っても大丈夫です。</div>
+                <textarea id="import-text" class="import-textarea" rows="6" placeholder='{&#10;    "id": 113,&#10;    "term": "…",&#10;    …&#10;},'></textarea>
+                <button class="btn lookup-sub-btn lookup-wide-btn" onclick="previewImport()">🔍 内容を確認する</button>
+                <div id="import-preview" class="import-preview"></div>
+            </div>
+
+            <div class="setting-section lookup-section">
+                <h3>📱 この端末で追加した用語 <span class="lookup-count" id="custom-terms-count"></span></h3>
+                <div id="custom-terms-list"></div>
+            </div>
+        </div>
 
         <!-- ================= 🔄 復習タブ ================= -->
         <div id="tab-review" class="tab-content">
@@ -1383,6 +1891,37 @@
             </div>
 
             <div class="setting-section">
+                <h3>🤖 AIで調べる（調べるタブ）</h3>
+                <div class="setting-row">
+                    <div>
+                        <b>使う AI</b>
+                        <div class="setting-desc">「調べる」タブのボタンで開く AI です</div>
+                    </div>
+                    <select id="ai-app-select" class="extra-col-select" onchange="saveAiSettings()">
+                        <option value="claude">Claude</option>
+                        <option value="chatgpt">ChatGPT</option>
+                    </select>
+                </div>
+                <div class="setting-row" style="border-top: 1px solid var(--border-color); margin-top: 8px; padding-top: 12px;">
+                    <div>
+                        <b>送る内容</b>
+                        <div class="setting-desc">「ルール全文＋依頼文」は追加用プロンプトを毎回いっしょに送ります。ルールを AI のプロジェクトに登録済みなら「依頼文だけ」が短くて便利です</div>
+                    </div>
+                    <select id="ai-mode-select" class="extra-col-select" onchange="saveAiSettings()">
+                        <option value="full">ルール全文＋依頼文</option>
+                        <option value="short">依頼文だけ</option>
+                    </select>
+                </div>
+                <div class="setting-row" style="border-top: 1px solid var(--border-color); margin-top: 8px; padding-top: 12px; display: block;">
+                    <div>
+                        <b>プロジェクトのURL（任意）</b>
+                        <div class="setting-desc">追加用プロンプトを登録した Claude / ChatGPT のプロジェクトを開きたいときに入力します。入力すると、そのプロジェクトを開いて依頼文をコピーします（貼り付けて送信）</div>
+                    </div>
+                    <div id="ai-project-urls" class="ai-project-urls"></div>
+                </div>
+            </div>
+
+            <div class="setting-section">
                 <h3>⌨️ ショートカット操作案内</h3>
                 <div class="setting-desc">
                     <p>PCキーボードから以下のキーで学習できます：</p>
@@ -1467,6 +2006,44 @@
             console.warn("用語データ(terms-*.js)が読み込めていません。同フォルダ内にファイルがあるか確認してください。");
         }
         const UNCATEGORIZED_UNIT = "未分類";
+
+        // ===== この端末で追加した用語（「調べる」タブで取り込んだもの）を合流させる =====
+        //   ・用語ファイル側に同じ ID・同じ名前の用語が入ったら、端末側の分は自動で削除（ファイルを差し替えた後の整理）
+        //   ・同じ ID で別の用語がファイルに入っていたら、端末側の ID を空き番号に振り直す
+        const CUSTOM_TERMS_KEY = "AP_STUDY_CUSTOM_TERMS";
+        function loadCustomTerms() {
+            try {
+                const v = JSON.parse(localStorage.getItem(CUSTOM_TERMS_KEY) || "{}");
+                return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+            } catch (e) { return {}; }
+        }
+        function saveCustomTerms(store) {
+            try { localStorage.setItem(CUSTOM_TERMS_KEY, JSON.stringify(store)); return true; } catch (e) { return false; }
+        }
+        (function mergeCustomTerms() {
+            const store = loadCustomTerms();
+            const norm = s => String(s || "").normalize("NFKC").replace(/\s/g, "").toLowerCase();
+            let changed = false;
+            TERM_BOOK_LIST.forEach(book => {
+                const list = Array.isArray(store[book.key]) ? store[book.key] : [];
+                if (!list.length) return;
+                const kept = [];
+                list.forEach(ct => {
+                    if (!ct || typeof ct.id !== "number" || !ct.term) { changed = true; return; }
+                    const sameId = book.terms.find(t => t && t.id === ct.id);
+                    if (sameId) {
+                        if (norm(sameId.term) === norm(ct.term)) { changed = true; return; }
+                        ct.id = Math.max(0, ...book.terms.map(t => Number(t && t.id) || 0), ...list.map(t => Number(t && t.id) || 0)) + 1;
+                        changed = true;
+                    }
+                    kept.push(ct);
+                    book.terms.push(Object.assign(JSON.parse(JSON.stringify(ct)), { _custom: true }));
+                });
+                store[book.key] = kept;
+            });
+            if (changed) saveCustomTerms(store);
+        })();
+
         const ALL_TERMS = [];
         const usedUids = new Map();
         TERM_BOOK_LIST.forEach(book => {
@@ -1544,6 +2121,7 @@
             renderMasterTable();
             renderReviewTable();
             onControlChange();
+            renderLookupTab();
         }
 
         function onBookChange() {
@@ -1634,11 +2212,26 @@
             return days <= 1 ? "明日" : `${days}日後`;
         }
         // 暗記カードの自己採点
+        //   押しても次の問題には進まない。押し直すと、この問題の採点を付け替える（二重に記録しない）
+        let gradedState = null;   // { id, prev:採点前の記録, correct, days }
         function gradeCurrent(correct) {
             if (!currentItem) return;
+            if (gradedState && gradedState.id === currentItem.id) {
+                if (gradedState.correct === correct) {
+                    showToast("この問題は採点済みです（▶ 次の問題へ で進みます）");
+                    return;
+                }
+                if (gradedState.prev) srsData[currentItem.id] = JSON.parse(JSON.stringify(gradedState.prev));
+                else delete srsData[currentItem.id];
+            } else {
+                const r = srsData[currentItem.id];
+                gradedState = { id: currentItem.id, prev: r ? JSON.parse(JSON.stringify(r)) : null };
+            }
             const days = recordGrade(currentItem, correct);
+            gradedState.correct = correct;
+            gradedState.days = days;
             showToast(correct ? `◯ 次は${daysLabel(days)}に出題します` : `✖ 明日もう一度出題します`);
-            nextCard(true);
+            updateGradeUi();
         }
         function updateGradeUi() {
             const format = document.getElementById("format-select").value;
@@ -1646,9 +2239,20 @@
             const info = document.getElementById("grade-next-info");
             const isQuiz = format.startsWith("quiz_");
             if (bar) bar.style.display = (!isQuiz && currentItem) ? "flex" : "none";
+            const graded = !!(currentItem && gradedState && gradedState.id === currentItem.id);
+            if (bar) {
+                bar.querySelectorAll(".grade-btn").forEach(b => b.classList.remove("selected"));
+                if (graded) {
+                    const sel = bar.querySelector(gradedState.correct ? ".grade-btn.ok" : ".grade-btn.ng");
+                    if (sel) sel.classList.add("selected");
+                }
+            }
             if (info) {
                 const r = currentItem ? srsData[currentItem.id] : null;
-                if (!isQuiz && r) {
+                if (!isQuiz && graded && r) {
+                    info.style.display = "block";
+                    info.innerText = `${gradedState.correct ? "◯" : "✖"} 記録しました：次の出題は${r.due}（押し直すと付け替えできます）`;
+                } else if (!isQuiz && r) {
                     info.style.display = "block";
                     info.innerText = `これまで：◯${r.ok || 0}回・✖${r.ng || 0}回 ／ 予定していた出題日：${r.due}`;
                 } else {
@@ -1840,6 +2444,479 @@
             return TERMS_DATA.reduce((n, item) => n + (idSet.has(item.id) ? 1 : 0), 0);
         }
 
+
+        // ===================================================================
+        // 🔎 調べる：アプリ内で登録状況を確認 → AI に依頼 → AI の出力を取り込む
+        //   ・AI は Claude / ChatGPT のアプリ（Web）を開き、依頼文を入れる（同時にコピーもする）
+        //   ・取り込んだ用語はこの端末に保存し、起動時に用語データへ合流させる
+        //   ・「用語ファイルを書き出す」で、取り込んだ用語を含む terms-*.js を作れる
+        // ===================================================================
+        const AI_SETTINGS_KEY = "AP_STUDY_AI_SETTINGS";
+        const FLASH_KEY = "AP_STUDY_FLASH";
+        let aiSettings = { ai: "claude", mode: "full", projectUrls: {} };
+        try { Object.assign(aiSettings, JSON.parse(localStorage.getItem(AI_SETTINGS_KEY) || "{}") || {}); } catch (e) {}
+        if (!aiSettings.projectUrls || typeof aiSettings.projectUrls !== "object") aiSettings.projectUrls = {};
+
+        const AI_APPS = {
+            claude: { label: "Claude", url: "https://claude.ai/new" },
+            chatgpt: { label: "ChatGPT", url: "https://chatgpt.com/" },
+        };
+        // 試験ごとの「AI への呼びかけ」と「追加用プロンプトのファイル名」
+        // （試験を増やすときは、ここに1行追加するか、用語データ側に studyCommand / promptFile を書く）
+        const BOOK_AI_INFO = {
+            "aws-saa": { command: "(AWS勉強)", promptFile: "追加用プロンプト_AWS_SAA.txt" },
+            "ap": { command: "(応用勉強)", promptFile: "追加用プロンプト_応用情報.txt" },
+        };
+        function getBookAiInfo(book) {
+            const base = BOOK_AI_INFO[book.key] || {};
+            return {
+                command: book.studyCommand || base.command || `(${book.name}勉強)`,
+                promptFile: book.promptFile || base.promptFile || "",
+            };
+        }
+        function getAiApp() { return AI_APPS[aiSettings.ai] || AI_APPS.claude; }
+
+        // 追加用プロンプトは先に読み込んでおく（ボタンを押した瞬間にコピーと起動をするため）
+        const promptTextCache = {};   // undefined:未読込 / null:読込中 / "":失敗 / 文字列:本文
+        function preloadPromptTexts() {
+            TERM_BOOK_LIST.forEach(book => {
+                const file = getBookAiInfo(book).promptFile;
+                if (!file || typeof promptTextCache[book.key] === "string" || promptTextCache[book.key] === null) return;
+                promptTextCache[book.key] = null;
+                fetch(encodeURI(file), { cache: "no-cache" })
+                    .then(r => r.ok ? r.text() : Promise.reject(new Error(r.status)))
+                    .then(text => { promptTextCache[book.key] = text.replace(/\r\n/g, "\n").trim(); renderLookupHint(); })
+                    .catch(() => { promptTextCache[book.key] = ""; renderLookupHint(); });
+            });
+        }
+
+        // ---------- アプリ内の検索 ----------
+        function normWord(s) {
+            return String(s || "").normalize("NFKC").toLowerCase().replace(/[\s・\-_\/()「」『』,、。.:：]/g, "");
+        }
+        function stripVendor(s) {
+            return String(s || "").normalize("NFKC").trim().replace(/^(amazon|aws)\s+/i, "");
+        }
+        function termNameKeys(item) {
+            const name = String(item.term || "").normalize("NFKC");
+            const parts = name.split(/\s*(?:\/|・|、|,|\(|\)|\[|\]|\|)\s*/).map(x => x.trim()).filter(x => x.length >= 2);
+            const keys = new Set();
+            [name, ...parts].forEach(p => {
+                const a = normWord(p), b = normWord(stripVendor(p));
+                if (a.length >= 2) keys.add(a);
+                if (b.length >= 2) keys.add(b);
+            });
+            return keys;
+        }
+        function lookupTerms(word, book) {
+            const q = normWord(word);
+            const q2 = normWord(stripVendor(word)) || q;
+            const res = { exact: [], nameHits: [], textHits: [] };
+            if (!q || !book) return res;
+            book.terms.forEach(t => {
+                const keys = termNameKeys(t);
+                if (keys.has(q) || keys.has(q2)) { res.exact.push(t); return; }
+                const nameN = normWord(t.term);
+                if ((q2.length >= 2 && nameN.includes(q2)) || [...keys].some(k => k.length >= 2 && q2.includes(k))) {
+                    res.nameHits.push(t);
+                    return;
+                }
+                if (q2.length < 2) return;
+                const text = normWord([t.summary, t.keywords, t.details, t.exam, t.etymology].join(" "));
+                const n = text.split(q2).length - 1;
+                if (n > 0) res.textHits.push({ t, n });
+            });
+            res.textHits.sort((a, b) => b.n - a.n || a.t.localId - b.t.localId);
+            res.textHits = res.textHits.map(x => x.t);
+            return res;
+        }
+
+        function getLookupWord() {
+            const el = document.getElementById("lookup-input");
+            return el ? el.value.trim() : "";
+        }
+        function lookupChip(t) {
+            return `<button class="related-chip" onclick="openTermModal(${t.id})">${escapeHtml(t.term)} <small>ID:${t.localId}</small></button>`;
+        }
+        function runLookup() {
+            const word = getLookupWord();
+            const book = getCurrentBook();
+            const box = document.getElementById("lookup-results");
+            if (!box) return;
+            if (!word || !book) { box.innerHTML = ""; return; }
+            const res = lookupTerms(word, book);
+            const sim = [...res.nameHits, ...res.textHits];
+            let html = "";
+            if (res.exact.length) {
+                html += `<div class="lookup-status found">✅ 「${escapeHtml(word)}」はすでに登録されています</div>
+                    <div class="lookup-chips">${res.exact.map(lookupChip).join("")}</div>`;
+            } else {
+                html += `<div class="lookup-status new">🆕 「${escapeHtml(word)}」は未登録です</div>`;
+            }
+            if (sim.length) {
+                html += `<div class="lookup-sub">名前や説明に「${escapeHtml(word)}」を含む用語（${sim.length}件）</div>
+                    <div class="lookup-chips">${sim.slice(0, 12).map(lookupChip).join("")}${sim.length > 12 ? `<span class="lookup-more">ほか${sim.length - 12}件</span>` : ""}</div>`;
+            }
+            box.innerHTML = html;
+        }
+
+        // ---------- AI への依頼文 ----------
+        function getNextLocalId(book) {
+            return book.terms.reduce((m, t) => Math.max(m, Number(t.localId) || 0), 0) + 1;
+        }
+        function buildAiRequest(word, book, res, withRules) {
+            const info = getBookAiInfo(book);
+            const nextId = getNextLocalId(book);
+            const fmt = t => `${t.term}（ID:${t.localId}・${t.unit}）`;
+            const sim = [...res.nameHits, ...res.textHits].slice(0, 12);
+            const lines = [
+                `${info.command} ${word}`,
+                "",
+                "【アプリ内の登録状況（アプリが全データを自動で検索した結果）】",
+                `・登録済み：${book.terms.length}語（ID: 1〜${nextId - 1}）／ 次に追加するID：${nextId}`,
+                `・完全一致・同義語：${res.exact.length ? res.exact.map(fmt).join("、") : "なし（未登録）"}`,
+                `・名前や説明に「${word}」を含む用語：${sim.length ? "" : "なし"}`,
+                ...sim.map(t => `　- ${fmt(t)}`),
+                "※事前報告はこの結果をもとに行ってください（用語データファイルの検索は不要です）。",
+                "※「アプリに追加お願い」のときは、id に上の「次に追加するID」を使い、related は上に挙がった用語などのIDから選んでください。",
+            ];
+            const request = lines.join("\n");
+            const rules = promptTextCache[book.key];
+            if (withRules && rules) {
+                return `${rules}\n\n==================================================\n【今回の依頼】\n${request}`;
+            }
+            return request;
+        }
+
+        function copyText(text) {
+            const fallback = () => {
+                const ta = document.createElement("textarea");
+                ta.value = text;
+                ta.setAttribute("readonly", "");
+                ta.style.position = "fixed";
+                ta.style.top = "0";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                ta.setSelectionRange(0, text.length);
+                let ok = false;
+                try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+                ta.remove();
+                return ok;
+            };
+            if (navigator.clipboard && window.isSecureContext) {
+                return navigator.clipboard.writeText(text).then(() => true).catch(() => fallback());
+            }
+            return Promise.resolve(fallback());
+        }
+        function setLookupNote(html) {
+            const el = document.getElementById("lookup-note");
+            if (el) el.innerHTML = html;
+        }
+
+        function askAi() {
+            const word = getLookupWord();
+            if (!word) { showToast("調べたい用語を入力してください"); return; }
+            const book = getCurrentBook();
+            if (!book) return;
+            runLookup();
+            const res = lookupTerms(word, book);
+            if (res.exact.length && !confirm(`「${word}」はすでに登録されています（${res.exact.map(t => "ID:" + t.localId).join("、")}）。\nそれでも AI に聞きますか？`)) return;
+
+            const app = getAiApp();
+            const withRules = aiSettings.mode !== "short";
+            const rulesMissing = withRules && !promptTextCache[book.key];
+            const message = buildAiRequest(word, book, res, withRules);
+            const project = String((aiSettings.projectUrls || {})[book.key] || "").trim();
+            let url = app.url;
+            let prefilled = false;
+            if (project) {
+                url = project;
+            } else {
+                const q = encodeURIComponent(message);
+                if (q.length <= 12000) { url = `${app.url}?q=${q}`; prefilled = true; }
+            }
+            // コピーは押した瞬間に行う（あとから貼り付けられるように）
+            copyText(message).then(ok => {
+                setLookupNote(`${ok ? "📋 依頼文をコピーしました。" : "⚠️ コピーできませんでした。下の「依頼文をコピー」をお試しください。"}
+                    ${prefilled ? `${app.label} の入力欄に依頼文が入っていなければ、貼り付けて送信してください。` : `${app.label} の入力欄に貼り付けて送信してください。`}
+                    ${rulesMissing ? "<br>⚠️ 追加用プロンプトを読み込めなかったため、依頼文だけを送っています（設定で「依頼文だけ」にするか、プロンプトのファイルを置いてください）。" : ""}
+                    <br>解説が出たら、AI に「アプリに追加お願い」と送り、出てきたコードを下の「AIの出力を取り込む」に貼り付けます。`);
+            });
+            window.open(url, "_blank", "noopener");
+        }
+        function copyAiRequest() {
+            const word = getLookupWord();
+            const book = getCurrentBook();
+            if (!word || !book) { showToast("調べたい用語を入力してください"); return; }
+            const msg = buildAiRequest(word, book, lookupTerms(word, book), aiSettings.mode !== "short");
+            copyText(msg).then(ok => showToast(ok ? "📋 依頼文をコピーしました" : "コピーできませんでした"));
+        }
+        function copyAddCommand() {
+            copyText("アプリに追加お願い").then(ok => showToast(ok ? "📋「アプリに追加お願い」をコピーしました" : "コピーできませんでした"));
+        }
+        function openAiApp() {
+            const book = getCurrentBook();
+            const project = book ? String((aiSettings.projectUrls || {})[book.key] || "").trim() : "";
+            window.open(project || getAiApp().url, "_blank", "noopener");
+        }
+
+        function renderLookupHint() {
+            const book = getCurrentBook();
+            const app = getAiApp();
+            const label = document.getElementById("lookup-ai-btn-label");
+            if (label) label.textContent = `${app.label} で調べる`;
+            const openLabel = document.getElementById("lookup-open-label");
+            if (openLabel) openLabel.textContent = `${app.label} を開く`;
+            const target = document.getElementById("lookup-book");
+            if (target && book) target.textContent = book.fullName || book.name;
+            const hint = document.getElementById("lookup-hint");
+            if (!hint || !book) return;
+            const project = String((aiSettings.projectUrls || {})[book.key] || "").trim();
+            const rules = promptTextCache[book.key];
+            let text;
+            if (project) text = "設定したプロジェクトを開き、依頼文をコピーします（入力欄に貼り付けて送信）。";
+            else if (aiSettings.mode === "short") text = `依頼文を入力欄に入れた状態で ${app.label} を開きます（ルールは AI のプロジェクトなどに登録しておく前提です）。入っていなければ貼り付けてください。`;
+            else if (rules === "") text = "⚠️ 追加用プロンプトのファイルを読み込めないため、依頼文だけを送ります。";
+            else text = `追加用プロンプト（ルール）と依頼文をまとめてコピーし、${app.label} を開きます。入力欄に貼り付けて送信してください。`;
+            hint.textContent = text;
+        }
+
+        // ---------- AI の出力を取り込む ----------
+        const TERM_FIELDS = ["term", "unit", "summary", "keywords", "analogy", "details", "etymology", "exam", "def30"];
+        const TERM_FIELD_LABELS = {
+            term: "用語名", unit: "単元", summary: "2行要約", keywords: "逆引きキーワード", analogy: "例え",
+            details: "詳細な役割", etymology: "英語の翻訳・語源", exam: "試験での頻出", def30: "30字定義",
+        };
+        let importDraft = [];
+
+        function parseAiOutput(text) {
+            let s = String(text || "").replace(/```[a-zA-Z]*/g, "").trim();
+            const start = s.search(/[\[{]/);
+            const end = Math.max(s.lastIndexOf("}"), s.lastIndexOf("]"));
+            if (start < 0 || end < start) throw new Error("{ } で囲まれた用語データが見つかりません");
+            s = s.slice(start, end + 1).trim();
+            s = s.replace(/,\s*([}\]])/g, "$1");          // 末尾のコンマ
+            if (!s.startsWith("[")) s = `[${s}]`;
+            const data = JSON.parse(s);
+            return Array.isArray(data) ? data : [data];
+        }
+
+        function previewImport() {
+            const book = getCurrentBook();
+            const box = document.getElementById("import-preview");
+            if (!book || !box) return;
+            const raw = document.getElementById("import-text").value;
+            if (!raw.trim()) { box.innerHTML = `<div class="lookup-status warn">AI が出力したコードを貼り付けてください</div>`; return; }
+            let items;
+            try { items = parseAiOutput(raw); }
+            catch (e) {
+                importDraft = [];
+                box.innerHTML = `<div class="lookup-status warn">❌ 読み取れませんでした（${escapeHtml(e.message)}）。AI の出力のコード部分を、そのまま全部貼り付けてください。</div>`;
+                return;
+            }
+            // 1回目：ID を決める
+            const usedIds = new Set(book.terms.map(t => t.localId));
+            let next = getNextLocalId(book);
+            const drafts = items.map(obj => {
+                const d = { term: {}, warns: [], errors: [], dup: false };
+                if (!obj || typeof obj !== "object" || Array.isArray(obj)) { d.errors.push("用語データの形になっていません"); return d; }
+                const id = Number(obj.id);
+                if (Number.isInteger(id) && id > 0 && !usedIds.has(id)) {
+                    d.term.id = id;
+                } else {
+                    while (usedIds.has(next)) next++;
+                    d.term.id = next;
+                    d.warns.push(obj.id == null ? `IDがないため ${next} にしました` : `ID ${obj.id} は使われているため ${next} にしました`);
+                }
+                usedIds.add(d.term.id);
+                d.obj = obj;
+                return d;
+            });
+            // 2回目：中身を確認
+            drafts.forEach(d => {
+                if (!d.obj) return;
+                const obj = d.obj, t = d.term;
+                TERM_FIELDS.forEach(f => { t[f] = obj[f] == null ? "" : String(obj[f]).trim(); });
+                if (!t.term) d.errors.push("用語名（term）がありません");
+                if (!t.summary) d.errors.push("2行要約（summary）がありません");
+                const empty = TERM_FIELDS.filter(f => !["term", "summary", "unit"].includes(f) && !t[f]);
+                if (empty.length) d.warns.push(`${empty.map(f => TERM_FIELD_LABELS[f]).join("・")} が空です`);
+                if (!t.unit) { t.unit = UNCATEGORIZED_UNIT; d.warns.push("単元がないため「未分類」にしました"); }
+                else if (!book.unitOrder.includes(t.unit)) d.warns.push(`単元「${t.unit}」は今の単元一覧にない名前です（新しい単元として追加されます）`);
+                if (t.term) {
+                    const dup = book.terms.find(x => normWord(x.term) === normWord(t.term));
+                    if (dup) { d.dup = true; d.warns.push(`同じ名前の用語がすでにあります（ID:${dup.localId}）`); }
+                }
+                const rel = Array.isArray(obj.related) ? obj.related : [];
+                t.related = [];
+                const bad = [];
+                rel.forEach(r => {
+                    const n = Number(r);
+                    if (Number.isInteger(n) && n !== t.id && usedIds.has(n)) { if (!t.related.includes(n)) t.related.push(n); }
+                    else bad.push(r);
+                });
+                if (bad.length) d.warns.push(`関連用語のID（${bad.join(", ")}）が見つからないため外しました`);
+                if (t.related.length > 4) { t.related = t.related.slice(0, 4); d.warns.push("関連用語は先頭の4つだけにしました"); }
+                const def = t.def30.replace(/（\d+文字）\s*$/, "").trim();
+                if (def) t.def30 = `${def}（${[...def.replace(/。$/, "")].length}文字）`;
+                if (t.term) {
+                    const leaks = new Set();
+                    getMaskTokens({ term: t.term }).forEach(tok => ["summary", "keywords", "details"].forEach(f => {
+                        tok.re.lastIndex = 0;
+                        if (tok.re.test(t[f])) leaks.add(tok.word);
+                    }));
+                    if (leaks.size) d.warns.push(`要約・キーワード・詳細に答えの「${[...leaks].join("」「")}」が入っています（出題時は自動で伏せます）`);
+                }
+            });
+            importDraft = drafts;
+            const okCount = drafts.filter(d => !d.errors.length).length;
+            box.innerHTML = drafts.map((d, i) => `
+                <label class="import-item ${d.errors.length ? "has-error" : ""}">
+                    <input type="checkbox" id="imp-chk-${i}" ${d.errors.length ? "disabled" : (d.dup ? "" : "checked")}>
+                    <div class="import-item-body">
+                        <div class="import-item-title">${escapeHtml(d.term.term || "（名前なし）")}</div>
+                        <div class="import-item-meta">ID:${d.term.id}${d.term.unit ? "・" + escapeHtml(d.term.unit) : ""}${d.term.related && d.term.related.length ? "・関連 " + d.term.related.join(", ") : ""}</div>
+                        ${d.errors.map(e => `<div class="import-msg error">❌ ${escapeHtml(e)}</div>`).join("")}
+                        ${d.warns.map(w => `<div class="import-msg">⚠️ ${escapeHtml(w)}</div>`).join("")}
+                    </div>
+                </label>`).join("") + (okCount ? `
+                <button class="btn btn-next lookup-wide-btn" onclick="confirmImport()">✅ チェックした用語を「${escapeHtml(book.name)}」に追加</button>` : "");
+        }
+
+        function confirmImport() {
+            const book = getCurrentBook();
+            if (!book) return;
+            const chosen = importDraft.filter((d, i) => {
+                const chk = document.getElementById(`imp-chk-${i}`);
+                return !d.errors.length && chk && chk.checked;
+            }).map(d => d.term);
+            if (!chosen.length) { showToast("追加する用語にチェックを入れてください"); return; }
+            const store = loadCustomTerms();
+            store[book.key] = (store[book.key] || []).concat(chosen);
+            if (!saveCustomTerms(store)) { alert("❌ この端末に保存できませんでした（空き容量やプライベートモードをご確認ください）"); return; }
+            try { sessionStorage.setItem(FLASH_KEY, JSON.stringify({ tab: "lookup", msg: `✅ ${chosen.length}語を追加しました` })); } catch (e) {}
+            location.reload();
+        }
+
+        // ---------- この端末で追加した用語 ----------
+        function renderCustomList() {
+            const book = getCurrentBook();
+            const box = document.getElementById("custom-terms-list");
+            const count = document.getElementById("custom-terms-count");
+            if (!box || !book) return;
+            const list = book.terms.filter(t => t._custom).sort((a, b) => a.localId - b.localId);
+            if (count) count.textContent = `${list.length}語`;
+            if (!list.length) {
+                box.innerHTML = `<div class="setting-desc">まだありません。AI の出力を取り込むと、ここに並びます。</div>`;
+                return;
+            }
+            box.innerHTML = list.map(t => `
+                <div class="custom-term-row">
+                    <button class="custom-term-name" onclick="openTermModal(${t.id})">${escapeHtml(t.term)}<small>ID:${t.localId}・${escapeHtml(t.unit)}</small></button>
+                    <button class="custom-term-del" onclick="deleteCustomTerm('${escapeHtml(book.key)}', ${t.localId})" aria-label="削除">🗑</button>
+                </div>`).join("") + `
+                <button class="btn lookup-sub-btn lookup-wide-btn" onclick="exportTermsFile()">📄 用語ファイル（${escapeHtml(book.name)}）を書き出す</button>
+                <div class="setting-desc" style="margin-top:6px;">書き出したファイルで、置いている terms ファイルを差し替えると、ほかの端末でも使えるようになります（差し替え後は、この端末側の重複分は自動で整理されます）。</div>`;
+        }
+        function deleteCustomTerm(bookKey, localId) {
+            const store = loadCustomTerms();
+            const list = store[bookKey] || [];
+            const t = list.find(x => x.id === localId);
+            if (!t) return;
+            if (!confirm(`「${t.term}」をこの端末から削除しますか？`)) return;
+            store[bookKey] = list.filter(x => x.id !== localId);
+            saveCustomTerms(store);
+            try { sessionStorage.setItem(FLASH_KEY, JSON.stringify({ tab: "lookup", msg: "🗑 削除しました" })); } catch (e) {}
+            location.reload();
+        }
+
+        function formatTermBlock(t, eol) {
+            const keys = ["id", ...TERM_FIELDS, "related"];
+            const lines = keys.map(k => k === "related"
+                ? `      "related": [${(t.related || []).join(", ")}]`
+                : `      ${JSON.stringify(k)}: ${JSON.stringify(k === "id" ? Number(t.id) : String(t[k] == null ? "" : t[k]))}`);
+            return `  {${eol}${lines.join("," + eol)}${eol}  },`;
+        }
+        async function findBookFile(bookKey) {
+            const srcs = [...document.querySelectorAll("script[src]")].map(s => s.getAttribute("src")).filter(s => /terms-[^/]*\.js$/.test(s));
+            const keyRe = new RegExp(`key\\s*:\\s*["']${bookKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']`);
+            for (const src of srcs) {
+                try {
+                    const r = await fetch(src, { cache: "no-cache" });
+                    if (!r.ok) continue;
+                    const text = await r.text();
+                    if (keyRe.test(text)) return { name: src.split("/").pop(), text };
+                } catch (e) {}
+            }
+            return null;
+        }
+        async function exportTermsFile() {
+            const book = getCurrentBook();
+            if (!book) return;
+            const list = (loadCustomTerms()[book.key] || []).slice().sort((a, b) => a.id - b.id);
+            if (!list.length) { showToast("この端末で追加した用語はありません"); return; }
+            const file = await findBookFile(book.key);
+            let out = "", name = file ? file.name : `terms-${book.key}.js`;
+            if (file) {
+                const m = file.text.match(/(\r?\n)[ \t]*\][ \t]*\r?\n[ \t]*\}\);?\s*$/);
+                if (m) {
+                    const eol = m[1];
+                    let head = file.text.slice(0, m.index).replace(/\s+$/, "");
+                    if (head.endsWith("}")) head += ",";
+                    out = head + eol + list.map(t => formatTermBlock(t, eol)).join(eol) + file.text.slice(m.index);
+                }
+            }
+            if (!out) {
+                alert("❌ 元の用語ファイルを読み込めなかったため、書き出せませんでした。オンラインの状態でもう一度お試しください。");
+                return;
+            }
+            const blob = new Blob([out], { type: "text/javascript;charset=utf-8" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = name;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+            showToast(`📄 ${name} を書き出しました（${list.length}語を追加済み）`);
+        }
+
+        // ---------- 設定（AI） ----------
+        function renderAiSettings() {
+            const aiSel = document.getElementById("ai-app-select");
+            if (aiSel) aiSel.value = aiSettings.ai;
+            const modeSel = document.getElementById("ai-mode-select");
+            if (modeSel) modeSel.value = aiSettings.mode;
+            const box = document.getElementById("ai-project-urls");
+            if (box) {
+                box.innerHTML = TERM_BOOK_LIST.map(b => `
+                    <label class="ai-project-label">${escapeHtml(b.name)} 用
+                        <input type="url" class="ai-project-input" data-book="${escapeHtml(b.key)}" placeholder="例：https://claude.ai/project/…（空欄なら新しいチャット）"
+                            value="${escapeHtml((aiSettings.projectUrls || {})[b.key] || "")}" onchange="saveAiSettings()">
+                    </label>`).join("");
+            }
+            renderLookupHint();
+        }
+        function saveAiSettings() {
+            const aiSel = document.getElementById("ai-app-select");
+            const modeSel = document.getElementById("ai-mode-select");
+            if (aiSel) aiSettings.ai = aiSel.value;
+            if (modeSel) aiSettings.mode = modeSel.value;
+            document.querySelectorAll(".ai-project-input").forEach(el => {
+                const v = el.value.trim();
+                if (v && !/^https:\/\//i.test(v)) { el.value = ""; showToast("プロジェクトのURLは https:// から入力してください"); return; }
+                aiSettings.projectUrls[el.dataset.book] = v;
+            });
+            try { localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(aiSettings)); } catch (e) {}
+            renderLookupHint();
+        }
+
+        function renderLookupTab() {
+            renderLookupHint();
+            runLookup();
+            renderCustomList();
+        }
+
         function findTermById(id) {
             return usedUids.get(id) || null;
         }
@@ -1923,6 +3000,17 @@
             }
             renderMasterTable();
             renderReviewTable();
+            renderAiSettings();
+            renderLookupTab();
+            preloadPromptTexts();
+            try {
+                const flash = JSON.parse(sessionStorage.getItem(FLASH_KEY) || "null");
+                sessionStorage.removeItem(FLASH_KEY);
+                if (flash) {
+                    if (flash.tab) switchTab(flash.tab);
+                    if (flash.msg) showToast(flash.msg);
+                }
+            } catch (e) {}
 
             document.addEventListener("keydown", handleKeyPress);
 
@@ -1988,9 +3076,9 @@
             const quotaText = document.getElementById("today-quota-text");
             if (quotaText) {
                 if (todayCount >= dailyTargetQuota) {
-                    quotaText.innerText = `${todayCount}語 🎉 ノルマ達成！`;
+                    quotaText.innerText = `${todayCount}語🎉達成`;
                 } else {
-                    quotaText.innerText = `${todayCount} / ${dailyTargetQuota}語`;
+                    quotaText.innerText = `${todayCount}/${dailyTargetQuota}語`;
                 }
             }
         }
@@ -2048,27 +3136,19 @@
             }
         }
 
+        const TAB_NAMES = ["card", "master", "lookup", "review", "settings"];   // 下（上）のタブボタンの並び順
         function switchTab(tabName) {
             stopContinuousReading();
             stopCardSpeech();
-            document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("active"));
+            const idx = TAB_NAMES.indexOf(tabName);
+            if (idx < 0) return;
+            document.querySelectorAll(".tab-btn").forEach((btn, i) => btn.classList.toggle("active", i === idx));
             document.querySelectorAll(".tab-content").forEach(content => content.classList.remove("active"));
-
-            if (tabName === 'card') {
-                document.querySelectorAll(".tab-btn")[0].classList.add("active");
-                document.getElementById("tab-card").classList.add("active");
-            } else if (tabName === 'master') {
-                document.querySelectorAll(".tab-btn")[1].classList.add("active");
-                document.getElementById("tab-master").classList.add("active");
-                renderMasterTable();
-            } else if (tabName === 'review') {
-                document.querySelectorAll(".tab-btn")[2].classList.add("active");
-                document.getElementById("tab-review").classList.add("active");
-                renderReviewTable();
-            } else if (tabName === 'settings') {
-                document.querySelectorAll(".tab-btn")[3].classList.add("active");
-                document.getElementById("tab-settings").classList.add("active");
-            }
+            const tab = document.getElementById(`tab-${tabName}`);
+            if (tab) tab.classList.add("active");
+            if (tabName === "master") renderMasterTable();
+            if (tabName === "review") renderReviewTable();
+            if (tabName === "lookup") { preloadPromptTexts(); renderLookupTab(); }
         }
 
 // ===== 穴埋め問題の生成 =====
@@ -2280,7 +3360,7 @@ function generateSmartClozeText(item, targetType) {
         function toggleAutoMask() {
             isAutoMaskEnabled = document.getElementById("auto-mask-toggle").checked;
             localStorage.setItem(AUTO_MASK_KEY, isAutoMaskEnabled ? "true" : "false");
-            onControlChange();
+            onFormatChange();
         }
 
         // ===== 問題文の自動伏せ字 =====
@@ -2616,10 +3696,10 @@ function generateSmartClozeText(item, targetType) {
             if (!btn) return;
             if (currentItem && starredIds.has(currentItem.id)) {
                 btn.classList.add("starred");
-                btn.innerHTML = "★ 要復習";
+                btn.innerHTML = '<span class="bi">★</span><span class="bl">要復習</span>';
             } else {
                 btn.classList.remove("starred");
-                btn.innerHTML = "☆ 要復習";
+                btn.innerHTML = '<span class="bi">☆</span><span class="bl">要復習</span>';
             }
         }
 
@@ -2628,10 +3708,10 @@ function generateSmartClozeText(item, targetType) {
             if (!btn) return;
             if (currentItem && masteredIds.has(currentItem.id)) {
                 btn.classList.add("mastered");
-                btn.innerHTML = "✅ 覚えた (習得済)";
+                btn.innerHTML = '<span class="bi">✅</span><span class="bl">覚えた<small> (習得済)</small></span>';
             } else {
                 btn.classList.remove("mastered");
-                btn.innerHTML = "☑️ 覚えた";
+                btn.innerHTML = '<span class="bi">☑️</span><span class="bl">覚えた</span>';
             }
         }
 
@@ -2640,18 +3720,47 @@ function generateSmartClozeText(item, targetType) {
             if (!btn) return;
             if (currentItem && fuzzyIds.has(currentItem.id)) {
                 btn.classList.add("fuzzied");
-                btn.innerHTML = "🤔 あいまい (設定済)";
+                btn.innerHTML = '<span class="bi">🤔</span><span class="bl">あいまい<small> (設定済)</small></span>';
             } else {
                 btn.classList.remove("fuzzied");
-                btn.innerHTML = "🤔 あいまい";
+                btn.innerHTML = '<span class="bi">🤔</span><span class="bl">あいまい</span>';
             }
         }
 
+        // 出題形式の変更：問題（用語）はそのままで、表示だけ切り替える
+        function onFormatChange() {
+            if (!currentItem) { nextCard(false); return; }
+            stopContinuousReading();
+            stopCardSpeech();
+            renderCurrentCard();
+        }
+        // 出題順の変更：今の問題はそのまま。次の問題から新しい順序で出す
+        function onOrderChange() {
+            if (!currentItem) { nextCard(false); return; }
+            resyncDeck(getFilteredPool());
+        }
+        // 出題対象・範囲の変更：今の問題が新しい対象に含まれていれば、そのまま残す
         function onControlChange() {
-            currentOrderedIndex = 0;
+            const pool = TERMS_DATA.length ? getFilteredPool() : [];
+            if (currentItem && pool && pool.includes(currentItem)) {
+                resyncDeck(pool);
+                stopContinuousReading();
+                stopCardSpeech();
+                renderCurrentCard();
+                return;
+            }
+            currentItem = null;
             shuffledDeck = [];
             deckIndex = 0;
+            lastTargetConfig = "";
             nextCard(false);
+        }
+        // ランダム出題の山札を、今の問題を先頭にして作り直す（次の問題から新しい対象・順序で出る）
+        function resyncDeck(pool) {
+            if (!pool || !currentItem) return;
+            shuffledDeck = [currentItem, ...shuffleArray(pool.filter(t => t !== currentItem))];
+            deckIndex = 1;
+            lastTargetConfig = document.getElementById("target-select").value;
         }
 
         function shuffleArray(array) {
@@ -2728,35 +3837,46 @@ function generateSmartClozeText(item, targetType) {
             if (!pool || pool.length === 0) return;
 
             const order = document.getElementById("order-select").value;
-            const format = document.getElementById("format-select").value;
-            const currentConfigKey = `${document.getElementById("target-select").value}_${order}`;
-            if (document.getElementById("target-select").value === "due") {
-                // 採点済みの用語は対象から外れるので、毎回最新の一覧から選ぶ
-                shuffledDeck = shuffledDeck.filter(t => pool.includes(t));
-                if (lastTargetConfig === currentConfigKey) deckIndex = Math.min(deckIndex, shuffledDeck.length);
-                currentOrderedIndex = Math.min(currentOrderedIndex, pool.length);
-            }
+            const targetKey = document.getElementById("target-select").value;
+            const prevItem = currentItem;
 
             if (order === "random") {
-                if (lastTargetConfig !== currentConfigKey || deckIndex >= shuffledDeck.length || shuffledDeck.length === 0) {
-                    shuffledDeck = shuffleArray(pool);
-                    deckIndex = 0;
-                    lastTargetConfig = currentConfigKey;
+                // 山札を前から順に。採点などで対象から外れた用語は飛ばす
+                let next = null;
+                if (lastTargetConfig === targetKey) {
+                    const inPool = new Set(pool);
+                    for (let i = deckIndex; i < shuffledDeck.length; i++) {
+                        if (inPool.has(shuffledDeck[i])) { next = shuffledDeck[i]; deckIndex = i + 1; break; }
+                    }
                 }
-                currentItem = shuffledDeck[deckIndex];
-                deckIndex++;
-            } else if (order === "id-asc") {
-                const sortedPool = [...pool].sort((a, b) => a.id - b.id);
-                if (currentOrderedIndex >= sortedPool.length) currentOrderedIndex = 0;
-                currentItem = sortedPool[currentOrderedIndex];
-                currentOrderedIndex++;
-            } else if (order === "id-desc") {
-                const sortedPool = [...pool].sort((a, b) => b.id - a.id);
-                if (currentOrderedIndex >= sortedPool.length) currentOrderedIndex = 0;
-                currentItem = sortedPool[currentOrderedIndex];
-                currentOrderedIndex++;
+                if (!next) {
+                    // 1周したら混ぜ直す（直前の問題が続けて出ないようにする）
+                    const rest = pool.length > 1 ? pool.filter(t => t !== prevItem) : pool;
+                    shuffledDeck = shuffleArray(rest);
+                    next = shuffledDeck[0];
+                    deckIndex = 1;
+                    lastTargetConfig = targetKey;
+                }
+                currentItem = next;
+            } else {
+                // ID順：今の問題の「次のID」から続ける（最後まで行ったら先頭に戻る）
+                const asc = order !== "id-desc";
+                const sorted = [...pool].sort((a, b) => asc ? a.id - b.id : b.id - a.id);
+                let next = sorted[0];
+                if (prevItem) {
+                    const f = sorted.find(t => asc ? t.id > prevItem.id : t.id < prevItem.id);
+                    if (f) next = f;
+                }
+                currentItem = next;
             }
+            gradedState = null;
+            renderCurrentCard();
+        }
 
+        // 今の問題（currentItem）を、選択中の出題形式で表示する
+        function renderCurrentCard() {
+            if (!currentItem) return;
+            const format = document.getElementById("format-select").value;
             const qLabel = document.getElementById("question-label");
             const qText = document.getElementById("question-text");
             const ansMainText = document.getElementById("answer-main-text");
@@ -3341,6 +4461,8 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                 dailyTargetQuota: dailyTargetQuota,
                 speechVolume: speechVolume,
                 srs: srsData,
+                customTerms: loadCustomTerms(),
+                aiSettings: aiSettings,
                 exportDate: new Date().toISOString()
             };
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportObj));
@@ -3376,6 +4498,16 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                     if (imported.srs && typeof imported.srs === "object") {
                         srsData = imported.srs;
                         saveSrs();
+                    }
+                    let needReload = false;
+                    if (imported.customTerms && typeof imported.customTerms === "object" && !Array.isArray(imported.customTerms)) {
+                        saveCustomTerms(imported.customTerms);
+                        needReload = true;
+                    }
+                    if (imported.aiSettings && typeof imported.aiSettings === "object") {
+                        Object.assign(aiSettings, imported.aiSettings);
+                        try { localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(aiSettings)); } catch (e) {}
+                        renderAiSettings();
                     }
                     if (typeof imported.streakDays === "number") {
                         streakDays = imported.streakDays;
@@ -3413,6 +4545,7 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                     updateMasterButtonState();
                     updateFuzzyButtonState();
                     alert("✅ データの復元（インポート）が正常に完了しました！");
+                    if (needReload) location.reload();
                 } catch (err) {
                     alert("❌ ファイルの読み込みに失敗しました。正しくバックアップされたJSONファイルかご確認ください。");
                 }
@@ -3462,6 +4595,24 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                     .catch(err => console.log('Service Worker 登録失敗:', err));
             });
         }
+    </script>
+    <script>
+    // 📱 デザイン版：画面の動きだけを補う（機能は変えない）
+    (function () {
+        // 下の「次の問題へ」を押したら、問題の先頭が見える位置まで戻す
+        const nextBtn = document.querySelector('#tab-card .action-bar .btn-next');
+        if (nextBtn) nextBtn.addEventListener('click', () => {
+            const q = document.querySelector('#tab-card .box');
+            if (!q) return;
+            const headerH = (document.querySelector('header') || {}).offsetHeight || 0;
+            const top = q.getBoundingClientRect().top;
+            if (top < headerH || top > window.innerHeight * 0.5) {
+                window.scrollTo({ top: Math.max(0, window.scrollY + top - headerH - 8), behavior: 'auto' });
+            }
+        });
+        // タブを切り替えたら、そのタブの先頭から表示する
+        document.querySelectorAll('.nav-tabs .tab-btn').forEach(b => b.addEventListener('click', () => window.scrollTo(0, 0)));
+    })();
     </script>
 </body>
 </html>
