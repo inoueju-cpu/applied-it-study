@@ -1,5 +1,5 @@
 // バージョンを上げると古いキャッシュが削除されます（ファイル構成を変えたときなど）
-const CACHE_NAME = 'ap-study-app-v4';
+const CACHE_NAME = 'ap-study-app-v5';
 
 // 必ずキャッシュするファイル（試験を追加したら terms-xxx.js をここにも追記）
 const CORE_FILES = [
@@ -14,6 +14,8 @@ const CORE_FILES = [
 const OPTIONAL_FILES = [
   './icon-192.png',
   './icon-512.png',
+  './apple-touch-icon.png',
+  './favicon-32.png',
   './追加用プロンプト_AWS_SAA.txt',   // 「調べる」タブで AI に送るルール
   './追加用プロンプト_応用情報.txt'
 ];
