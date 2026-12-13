@@ -1595,6 +1595,50 @@
             .tab-btn .tab-ico { font-size: 1.15rem; }
             .lookup-section { padding: 14px 14px; }
         }
+
+        /* ===== 🧠 続けるための仕組み ===== */
+        .adaptive-info { font-size: 0.7rem; color: var(--text-muted); margin: -2px 0 4px; font-variant-numeric: tabular-nums; }
+        .adaptive-info b { color: var(--text-main); }
+        .adaptive-target { opacity: 0.75; }
+        .stop-here-row { margin: 4px 0 12px; }
+        .stop-here-btn {
+            width: 100%; min-height: 48px; background: transparent; color: var(--text-main);
+            border: 1.5px dashed var(--border-color); flex-direction: column; gap: 1px; font-size: 0.86rem;
+        }
+        .stop-here-btn small { font-size: 0.68rem; color: var(--text-muted); font-weight: 600; }
+        .teaser-lead { font-size: 0.82rem; color: var(--text-muted); line-height: 1.7; margin-bottom: 10px; }
+        .teaser-card {
+            border: 1px solid var(--border-color); border-radius: var(--r-md); padding: 12px 12px 14px;
+            background: var(--bg-light); max-height: 46vh; overflow: auto; position: relative;
+        }
+        .teaser-label { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; }
+        .teaser-body { font-size: 0.92rem; line-height: 1.75; white-space: pre-wrap; pointer-events: none; }
+        .teaser-body .quiz-question { white-space: normal; }
+        .teaser-body .quiz-question .masked-question { white-space: pre-wrap; }
+        .teaser-body .quiz-option { min-height: 40px; padding: 8px 10px; opacity: 1; }
+        .teaser-foot { font-size: 0.8rem; font-weight: 700; margin: 12px 0; text-align: center; }
+        .teaser-actions { display: flex; gap: 8px; }
+        .teaser-actions .btn { flex: 1; min-height: 46px; }
+        .reward-content { text-align: center; max-width: 420px; }
+        .reward-title { font-size: 1.15rem; font-weight: 800; margin: 4px 0 8px; color: var(--ink); }
+        .reward-lead { font-size: 0.84rem; color: var(--text-muted); line-height: 1.7; }
+        .reward-dice {
+            font-size: 5rem; line-height: 1; margin: 18px auto 10px; width: 1.25em; height: 1.25em;
+            display: flex; align-items: center; justify-content: center; color: var(--ink);
+        }
+        .reward-dice.rolling { animation: diceShake 0.15s linear infinite; }
+        .reward-dice.hit { color: var(--master-green); animation: dicePop 0.35s ease-out; }
+        .reward-dice.miss { color: var(--text-muted); }
+        @keyframes diceShake { 0% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } 100% { transform: rotate(-12deg); } }
+        @keyframes dicePop { 0% { transform: scale(0.7); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+        .reward-result { min-height: 3.2em; font-size: 0.92rem; line-height: 1.7; margin-bottom: 10px; }
+        .reward-result:empty { min-height: 0; }
+        .reward-big { font-size: 1.2rem; font-weight: 800; color: var(--master-green); }
+        .reward-big.miss { color: var(--text-muted); }
+        .reward-roll-btn, .reward-close-btn { width: 100%; min-height: 48px; margin-top: 6px; }
+        .reward-stats { font-size: 0.72rem; color: var(--text-muted); margin-top: 10px; font-variant-numeric: tabular-nums; }
+        .stat-item.reward-pending { cursor: pointer; color: var(--master-green); font-weight: 700; animation: pendingPulse 1.6s ease-in-out infinite; }
+        @keyframes pendingPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
     </style>
 </head>
 <body>
@@ -1633,7 +1677,7 @@
             <div class="progress-panel">
                 <div class="streak-container stats-row">
                     <span class="stat-item" title="連続学習日数">🔥<span id="streak-days-text">0日目</span></span>
-                    <span class="stat-item" title="今日の目標（ノルマ）">🎯<span id="today-quota-text">0/10語</span></span>
+                    <span class="stat-item" title="今日の目標（ノルマ）" onclick="onQuotaStatClick()">🎯<span id="today-quota-text">0/10語</span></span>
                     <span class="stat-item" title="今日の復習（タップで開始）" onclick="startDueReview()" style="cursor:pointer;">📅復習<span id="due-count-text" class="due-chip">0語</span></span>
                     <button class="unit-progress-btn" onclick="openUnitProgress()">📊単元別</button>
                 </div>
@@ -1702,6 +1746,7 @@
                     <span><span id="question-label">問題 (用語)</span><span id="question-unit" class="unit-tag question-unit-tag" style="display:none;"></span></span>
                     <button id="btn-speak-term" class="audio-btn" onclick="speakCurrentTermOnly()">🔊 読み上げ</button>
                 </div>
+                <div id="adaptive-info" class="adaptive-info" style="display:none;"></div>
                 <div id="question-text" class="box-body">
                     読み込み中...
                 </div>
@@ -1735,6 +1780,10 @@
                     <div id="details-container" class="details-container">
                     </div>
                 </div>
+            </div>
+
+            <div class="stop-here-row">
+                <button class="btn stop-here-btn" onclick="stopHereWithTeaser()">🔖 今日はここまで<small>次の1問をチラ見せして終わる</small></button>
             </div>
         </div>
 
@@ -1891,6 +1940,28 @@
             </div>
 
             <div class="setting-section">
+                <h3>🧠 続けるための仕組み</h3>
+                <div class="setting-row">
+                    <div>
+                        <b>🎚 正解率85%に合わせて難しさを自動調整</b>
+                        <div class="setting-desc">4択は選択肢の紛らわしさ、穴埋めは穴の数を、直近の正解率が85%前後になるよう試験ごとに変えます（10問たまるごとに判断）</div>
+                    </div>
+                    <label class="switch"><input type="checkbox" id="adaptive-toggle" onchange="saveMotivationSettings()"><span class="slider"></span></label>
+                </div>
+                <button class="btn lookup-sub-btn" style="margin-top: 8px;" onclick="resetAdaptive()">難しさを標準に戻す</button>
+                <div class="setting-row" style="border-top: 1px solid var(--border-color); margin-top: 12px; padding-top: 12px;">
+                    <div>
+                        <b>🎲 頑張った日のご褒美くじ</b>
+                        <div class="setting-desc">今日の目標を達成した日（と、その2倍まで頑張った日）だけサイコロを振れます。偶数なら当たり、6は大当たり</div>
+                    </div>
+                    <label class="switch"><input type="checkbox" id="reward-toggle" onchange="saveMotivationSettings()"><span class="slider"></span></label>
+                </div>
+                <label class="ai-project-label" style="margin-top: 8px;">当たりのご褒美（自分で決める）
+                    <input type="text" id="reward-text-input" class="ai-project-input" maxlength="40" placeholder="例：ちょっといいおやつ" onchange="saveMotivationSettings()">
+                </label>
+            </div>
+
+            <div class="setting-section">
                 <h3>🤖 AIで調べる（調べるタブ）</h3>
                 <div class="setting-row">
                     <div>
@@ -1995,6 +2066,39 @@
             <div id="unit-progress-body"></div>
         </div>
     </div>
+    <!-- 🔖 次の1問のチラ見せ -->
+    <div id="teaser-modal-overlay" class="modal-overlay" onclick="closeTeaser(event)">
+        <div class="modal-content teaser-content" onclick="event.stopPropagation()">
+            <button class="modal-close-btn" onclick="closeTeaser()">×</button>
+            <div class="modal-header">
+                <div class="modal-term-title">🔖 今日はここまで</div>
+            </div>
+            <div class="teaser-lead">続きが気になるところでやめると、次に始めやすくなります。次の1問だけ、のぞいてみましょう。</div>
+            <div class="teaser-card">
+                <div class="teaser-label" id="teaser-label"></div>
+                <div class="teaser-body" id="teaser-body"></div>
+            </div>
+            <div class="teaser-foot">答えは次回のお楽しみ。次にアプリを開くと、この問題から始まります。</div>
+            <div class="teaser-actions">
+                <button class="btn lookup-sub-btn" onclick="solveTeaserNow()">やっぱり今解く</button>
+                <button class="btn btn-next" onclick="closeTeaser()">おつかれさま！</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 🎲 頑張った日だけのご褒美くじ -->
+    <div id="reward-modal-overlay" class="modal-overlay" onclick="closeReward(event)">
+        <div class="modal-content reward-content" onclick="event.stopPropagation()">
+            <div class="reward-title" id="reward-title">🎲 今日のご褒美くじ</div>
+            <div class="reward-lead" id="reward-lead"></div>
+            <div class="reward-dice" id="reward-dice" aria-live="polite">🎲</div>
+            <div class="reward-result" id="reward-result" aria-live="polite"></div>
+            <button class="btn btn-next reward-roll-btn" id="reward-roll-btn" onclick="rollRewardDice()">🎲 サイコロを振る</button>
+            <button class="btn lookup-sub-btn reward-close-btn" id="reward-close-btn" onclick="closeReward()">あとで振る</button>
+            <div class="reward-stats" id="reward-stats"></div>
+        </div>
+    </div>
+
     <div id="toast" class="toast"></div>
 
     <script>
@@ -2043,6 +2147,288 @@
             });
             if (changed) saveCustomTerms(store);
         })();
+
+        // ===================================================================
+        // 🧠 続けるための仕組み（「努力がやめられなくなる5つの条件」より）
+        //   ① 正解率が85%前後になるよう、4択・穴埋めの難しさを自動で調整する
+        //   ② キリの悪いところでやめる：次の1問をチラ見せしてから終わる
+        //   ③ 頑張った日（今日の目標を達成した日）だけ引けるご褒美くじ
+        // ===================================================================
+        const MOTIVATION_KEY = "AP_STUDY_MOTIVATION";
+        const ADAPTIVE_KEY = "AP_STUDY_ADAPTIVE";
+        const RESUME_KEY = "AP_STUDY_RESUME";
+        const REWARD_KEY = "AP_STUDY_REWARD";
+        function loadJson(key, fallback) {
+            try {
+                const v = JSON.parse(localStorage.getItem(key) || "null");
+                return v && typeof v === "object" ? v : fallback;
+            } catch (e) { return fallback; }
+        }
+        function saveJson(key, value) {
+            try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+        }
+        let motivationSettings = Object.assign({ adaptive: true, reward: true, rewardText: "ちょっといいおやつ" }, loadJson(MOTIVATION_KEY, {}));
+
+        // ---------- ① 難しさの自動調整（正解率85%） ----------
+        //   レベル1（やさしい）〜5（むずかしい）。標準は3（これまでと同じ出し方）。
+        //   直近の結果（最大20問・10問以上たまってから）で判断：
+        //   正解率93%以上 ➔ 1つ難しく ／ 75%以下 ➔ 1つやさしく（変えたら数え直し）
+        const ADAPTIVE_WINDOW = 20, ADAPTIVE_MIN = 10, ADAPTIVE_UP = 0.93, ADAPTIVE_DOWN = 0.75;
+        const CLOZE_FACTORS = [0.5, 0.75, 1, 1.35, 1.7];    // 穴の数の倍率（レベル1〜5）
+        let adaptiveData = loadJson(ADAPTIVE_KEY, {});
+
+        function getAdaptiveKind(format) {
+            if (!format) return null;
+            if (format.startsWith("quiz_")) return "quiz";
+            if (format.endsWith("_blank")) return "cloze";
+            return null;
+        }
+        function getAdaptiveState(kind) {
+            const book = getCurrentBook();
+            const key = book ? book.key : "_";
+            if (!adaptiveData[key] || typeof adaptiveData[key] !== "object") adaptiveData[key] = {};
+            const st = adaptiveData[key][kind];
+            if (!st || typeof st.level !== "number" || !Array.isArray(st.hist)) adaptiveData[key][kind] = { level: 3, hist: [] };
+            return adaptiveData[key][kind];
+        }
+        function getAdaptiveLevel(kind) {
+            if (!motivationSettings.adaptive) return 3;
+            return Math.min(5, Math.max(1, getAdaptiveState(kind).level));
+        }
+        function recordAdaptive(kind, correct, replaceLast) {
+            if (!motivationSettings.adaptive || !kind) return;
+            const st = getAdaptiveState(kind);
+            if (replaceLast) {
+                if (st.hist.length) st.hist[st.hist.length - 1] = correct ? 1 : 0;
+            } else {
+                st.hist.push(correct ? 1 : 0);
+                if (st.hist.length > ADAPTIVE_WINDOW) st.hist = st.hist.slice(-ADAPTIVE_WINDOW);
+            }
+            let msg = "";
+            if (!replaceLast && st.hist.length >= ADAPTIVE_MIN) {
+                const acc = st.hist.reduce((a, b) => a + b, 0) / st.hist.length;
+                const pct = Math.round(acc * 100);
+                const what = kind === "quiz" ? "4択" : "穴埋め";
+                if (acc >= ADAPTIVE_UP && st.level < 5) {
+                    st.level++; st.hist = [];
+                    msg = `🎚 ${what}の正解率${pct}%：少し難しくします（レベル${st.level}/5）`;
+                } else if (acc <= ADAPTIVE_DOWN && st.level > 1) {
+                    st.level--; st.hist = [];
+                    msg = `🎚 ${what}の正解率${pct}%：少しやさしくします（レベル${st.level}/5）`;
+                }
+            }
+            saveJson(ADAPTIVE_KEY, adaptiveData);
+            updateAdaptiveInfo();
+            if (msg) setTimeout(() => showToast(msg), 1300);
+        }
+        function updateAdaptiveInfo() {
+            const el = document.getElementById("adaptive-info");
+            if (!el) return;
+            const kind = getAdaptiveKind(document.getElementById("format-select").value);
+            if (!kind || !motivationSettings.adaptive || !currentItem) { el.style.display = "none"; return; }
+            const st = getAdaptiveState(kind);
+            const n = st.hist.length;
+            const acc = n ? Math.round(st.hist.reduce((a, b) => a + b, 0) / n * 100) : 0;
+            el.style.display = "block";
+            el.innerHTML = `🎚 難しさ <b>${st.level}</b>/5　` + (n >= ADAPTIVE_MIN
+                ? `直近の正解率 <b>${acc}%</b>（${n}問）`
+                : `正解率を集計中（${n}/${ADAPTIVE_MIN}問）`) + `　<span class="adaptive-target">目標 85%</span>`;
+        }
+        function resetAdaptive() {
+            if (!confirm("4択・穴埋めの難しさを標準（レベル3）に戻しますか？")) return;
+            adaptiveData = {};
+            saveJson(ADAPTIVE_KEY, adaptiveData);
+            updateAdaptiveInfo();
+            showToast("🎚 難しさを標準に戻しました");
+        }
+
+        // ---------- ② 次の1問をチラ見せして終わる ----------
+        function stopHereWithTeaser() {
+            if (!TERMS_DATA.length) return;
+            nextCard(true);   // 今の問題は「学習した」として数え、次の問題を用意する
+            if (!currentItem) {
+                showToast("おつかれさまでした！今日の復習はすべて終わりです");
+                return;
+            }
+            const label = document.getElementById("question-label");
+            document.getElementById("teaser-label").textContent = label ? label.innerText : "";
+            const clone = document.getElementById("question-text").cloneNode(true);
+            clone.removeAttribute("id");
+            clone.querySelectorAll("*").forEach(el => {
+                [...el.attributes].forEach(a => { if (/^on/i.test(a.name) || a.name === "id") el.removeAttribute(a.name); });
+                if (el.tagName === "BUTTON") el.disabled = true;
+            });
+            const body = document.getElementById("teaser-body");
+            body.innerHTML = "";
+            body.appendChild(clone);
+            saveJson(RESUME_KEY, { uid: currentItem.id, book: currentItem.bookKey, at: Date.now() });
+            document.getElementById("teaser-modal-overlay").style.display = "flex";
+        }
+        function closeTeaser(event) {
+            if (event) event.stopPropagation();
+            document.getElementById("teaser-modal-overlay").style.display = "none";
+        }
+        function solveTeaserNow() {
+            try { localStorage.removeItem(RESUME_KEY); } catch (e) {}
+            closeTeaser();
+            const q = document.querySelector("#tab-card .box");
+            if (q) window.scrollTo({ top: Math.max(0, window.scrollY + q.getBoundingClientRect().top - 60) });
+        }
+        // 起動時：前回チラ見せした問題から始める
+        function applyResume() {
+            const r = loadJson(RESUME_KEY, null);
+            if (!r) return;
+            const item = findTermById(r.uid);
+            if (!item) { try { localStorage.removeItem(RESUME_KEY); } catch (e) {} return; }
+            if (!TERMS_DATA.includes(item)) return;   // 別の試験・単元を表示中なら、次に開いたときに再開
+            currentItem = item;
+            const pool = getFilteredPool() || [];
+            resyncDeck(pool);
+            gradedState = null;
+            renderCurrentCard();
+            try { localStorage.removeItem(RESUME_KEY); } catch (e) {}
+            setTimeout(() => showToast("🔖 前回チラ見せした問題から再開します"), 300);
+        }
+
+        // ---------- ③ 頑張った日だけのご褒美くじ ----------
+        //   今日の目標を達成したら1回、目標の2倍でボーナスの1回。
+        //   サイコロで偶数なら当たり（6は大当たり）。当たる確率は50%（期待が一番高まる確率）。
+        let rewardData = Object.assign({ date: "", done: [], pending: [], hits: 0, rolls: 0, history: [] }, loadJson(REWARD_KEY, {}));
+        function normalizeRewardData() {
+            if (!Array.isArray(rewardData.pending)) rewardData.pending = rewardData.pending ? [rewardData.pending] : [];
+            if (!Array.isArray(rewardData.done)) rewardData.done = [];
+        }
+        normalizeRewardData();
+        let rewardRolling = false;
+        const DICE_FACES = ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+        function syncRewardDate() {
+            const today = localDateStr();
+            if (rewardData.date !== today) {
+                rewardData.date = today;
+                rewardData.done = [];
+                rewardData.pending = [];
+                saveJson(REWARD_KEY, rewardData);
+            }
+        }
+        function checkRewardMilestone() {
+            if (!motivationSettings.reward) return;
+            syncRewardDate();
+            const milestones = [dailyTargetQuota, dailyTargetQuota * 2];
+            const m = milestones.find(x => todayCount >= x && !rewardData.done.includes(x));
+            if (!m) return;
+            rewardData.done.push(m);
+            rewardData.pending.push(m === dailyTargetQuota ? "normal" : "bonus");
+            saveJson(REWARD_KEY, rewardData);
+            updateStreakDisplay();
+            setTimeout(openRewardModal, 400);
+        }
+        function hasPendingReward() {
+            return motivationSettings.reward && rewardData.date === localDateStr() && rewardData.pending.length > 0;
+        }
+        function onQuotaStatClick() {
+            if (hasPendingReward()) openRewardModal();
+        }
+        function rewardStatsText() {
+            return rewardData.rolls ? `これまでの当たり：${rewardData.hits}回 ／ ${rewardData.rolls}回` : "";
+        }
+        function setRewardHeader() {
+            const bonus = rewardData.pending[0] === "bonus";
+            document.getElementById("reward-title").textContent = bonus ? "🎲 ボーナスくじ" : "🎲 今日のご褒美くじ";
+            document.getElementById("reward-lead").innerHTML = bonus
+                ? `今日の目標の2倍（${dailyTargetQuota * 2}語）まで頑張りました！<br>もう1回くじを引けます。偶数が出たら当たり。`
+                : `今日の目標（${dailyTargetQuota}語）を達成しました！<br>頑張った日だけ引けるくじです。偶数が出たら当たり。`;
+        }
+        function openRewardModal() {
+            if (!hasPendingReward()) return;
+            setRewardHeader();
+            document.getElementById("reward-dice").textContent = "🎲";
+            document.getElementById("reward-dice").className = "reward-dice";
+            document.getElementById("reward-result").innerHTML = "";
+            const btn = document.getElementById("reward-roll-btn");
+            btn.style.display = "";
+            btn.disabled = false;
+            btn.textContent = "🎲 サイコロを振る";
+            document.getElementById("reward-close-btn").textContent = "あとで振る";
+            document.getElementById("reward-stats").textContent = rewardStatsText();
+            document.getElementById("reward-modal-overlay").style.display = "flex";
+        }
+        function closeReward(event) {
+            if (event) event.stopPropagation();
+            if (rewardRolling) return;
+            document.getElementById("reward-modal-overlay").style.display = "none";
+        }
+        function rollRewardDice() {
+            if (rewardRolling || !hasPendingReward()) return;
+            rewardRolling = true;
+            const btn = document.getElementById("reward-roll-btn");
+            btn.disabled = true;
+            setRewardHeader();
+            document.getElementById("reward-result").innerHTML = "";
+            const dice = document.getElementById("reward-dice");
+            let face;
+            try {
+                const a = new Uint32Array(1);
+                crypto.getRandomValues(a);
+                face = (a[0] % 6) + 1;
+            } catch (e) { face = 1 + Math.floor(Math.random() * 6); }
+            const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const finish = () => {
+                dice.textContent = DICE_FACES[face - 1];
+                const hit = face % 2 === 0;
+                dice.className = "reward-dice " + (hit ? "hit" : "miss");
+                rewardData.rolls++;
+                if (hit) rewardData.hits++;
+                rewardData.pending.shift();
+                rewardData.history = (rewardData.history || []).concat([{ date: localDateStr(), face }]).slice(-60);
+                saveJson(REWARD_KEY, rewardData);
+                const reward = escapeHtml(motivationSettings.rewardText || "ちょっといいおやつ");
+                const misses = ["はずれ…！ でも今日の頑張りは、ちゃんと記録に残っています。", "おしい！ 偶数なら当たりでした。また明日。", "はずれ。次に目標を達成した日に、もう一度挑戦できます。"];
+                let html;
+                if (face === 6) html = `<div class="reward-big">🎊 大当たり！（${face}）</div><div>ご褒美：<b>${reward}</b> ＋ 好きなことをひとつ</div>`;
+                else if (hit) html = `<div class="reward-big">🎉 当たり！（${face}）</div><div>ご褒美：<b>${reward}</b> を楽しんでOK</div>`;
+                else html = `<div class="reward-big miss">（${face}）</div><div>${misses[Math.floor(Math.random() * misses.length)]}</div>`;
+                document.getElementById("reward-result").innerHTML = html;
+                if (rewardData.pending.length) {
+                    btn.disabled = false;
+                    btn.textContent = "🎲 もう1回振る（ボーナスくじ）";
+                    document.getElementById("reward-close-btn").textContent = "あとで振る";
+                } else {
+                    btn.style.display = "none";
+                    document.getElementById("reward-close-btn").textContent = "閉じる";
+                }
+                document.getElementById("reward-stats").textContent = rewardStatsText();
+                rewardRolling = false;
+                updateStreakDisplay();
+            };
+            if (reduce) { finish(); return; }
+            dice.className = "reward-dice rolling";
+            let i = 0;
+            const timer = setInterval(() => {
+                dice.textContent = DICE_FACES[Math.floor(Math.random() * 6)];
+                if (++i >= 12) { clearInterval(timer); finish(); }
+            }, 75);
+        }
+
+        // ---------- 設定 ----------
+        function renderMotivationSettings() {
+            const a = document.getElementById("adaptive-toggle");
+            if (a) a.checked = !!motivationSettings.adaptive;
+            const r = document.getElementById("reward-toggle");
+            if (r) r.checked = !!motivationSettings.reward;
+            const t = document.getElementById("reward-text-input");
+            if (t) t.value = motivationSettings.rewardText || "";
+        }
+        function saveMotivationSettings() {
+            const a = document.getElementById("adaptive-toggle");
+            const r = document.getElementById("reward-toggle");
+            const t = document.getElementById("reward-text-input");
+            if (a) motivationSettings.adaptive = a.checked;
+            if (r) motivationSettings.reward = r.checked;
+            if (t) motivationSettings.rewardText = t.value.trim() || "ちょっといいおやつ";
+            saveJson(MOTIVATION_KEY, motivationSettings);
+            updateAdaptiveInfo();
+            updateStreakDisplay();
+        }
 
         const ALL_TERMS = [];
         const usedUids = new Map();
@@ -2216,6 +2602,7 @@
         let gradedState = null;   // { id, prev:採点前の記録, correct, days }
         function gradeCurrent(correct) {
             if (!currentItem) return;
+            const isRegrade = !!(gradedState && gradedState.id === currentItem.id);
             if (gradedState && gradedState.id === currentItem.id) {
                 if (gradedState.correct === correct) {
                     showToast("この問題は採点済みです（▶ 次の問題へ で進みます）");
@@ -2230,6 +2617,7 @@
             const days = recordGrade(currentItem, correct);
             gradedState.correct = correct;
             gradedState.days = days;
+            if (getAdaptiveKind(document.getElementById("format-select").value) === "cloze") recordAdaptive("cloze", correct, isRegrade);
             showToast(correct ? `◯ 次は${daysLabel(days)}に出題します` : `✖ 明日もう一度出題します`);
             updateGradeUi();
         }
@@ -2342,11 +2730,21 @@
             others.filter(t => t.relatedUids.includes(item.id)).forEach(add);           //   逆向きの関連
             others.map(t => ({ t, s: similarity(item, t, index) + (t.unit === item.unit ? 0.03 : 0) }))
                   .sort((a, b) => b.s - a.s).forEach(x => add(x.t));                    // ② 似ている順
-            // 最も紛らわしい上位3つから2つ＋その次の4つから1つ（難しさを保ちつつ毎回少し変える）
-            const head = shuffleArray(ranked.slice(0, 3));
-            const tail = shuffleArray(ranked.slice(3, 7));
-            const picked = head.slice(0, 2).concat(tail.length ? tail.slice(0, 1) : head.slice(2, 3));
-            return picked.length >= 3 ? picked : ranked.slice(0, 3);
+            // 難しさ（正解率85%に合わせた自動調整）で、どれだけ紛らわしい選択肢を混ぜるかを変える
+            //   レベル3（標準）：最も紛らわしい上位3つから2つ＋その次の4つから1つ
+            const level = getAdaptiveLevel("quiz");
+            let picked;
+            if (level <= 1) picked = shuffleArray(ranked.slice(6, 20)).slice(0, 3);                                   // 似ていないものから
+            else if (level === 2) picked = shuffleArray(ranked.slice(0, 3)).slice(0, 1).concat(shuffleArray(ranked.slice(3, 10)).slice(0, 2));
+            else if (level === 3) {
+                const head = shuffleArray(ranked.slice(0, 3));
+                const tail = shuffleArray(ranked.slice(3, 7));
+                picked = head.slice(0, 2).concat(tail.length ? tail.slice(0, 1) : head.slice(2, 3));
+            }
+            else if (level === 4) picked = shuffleArray(ranked.slice(0, 4)).slice(0, 3);
+            else picked = ranked.slice(0, 3);                                                                        // 最も紛らわしい3つ
+            for (const t of ranked) { if (picked.length >= 3) break; if (!picked.includes(t)) picked.push(t); }
+            return picked.slice(0, 3);
         }
         let quizState = null;   // { options:[item...], answered:bool }
         function renderQuiz(format) {
@@ -2373,6 +2771,7 @@
                 else if (i === index) btn.classList.add("wrong");
             });
             const days = recordGrade(currentItem, correct);
+            recordAdaptive("quiz", correct, false);
             const result = document.getElementById("quiz-result");
             if (result) {
                 result.className = "quiz-result " + (correct ? "ok" : "ng");
@@ -2997,10 +3396,14 @@
                 document.getElementById("question-text").innerText = "⚠️ 用語データ(terms-*.js)を読み込めませんでした。";
             } else {
                 nextCard(false);
+                applyResume();
             }
             renderMasterTable();
             renderReviewTable();
             renderAiSettings();
+            renderMotivationSettings();
+            syncRewardDate();
+            updateStreakDisplay();
             renderLookupTab();
             preloadPromptTexts();
             try {
@@ -3067,6 +3470,7 @@
             todayCount++;
             localStorage.setItem(TODAY_COUNT_KEY, todayCount.toString());
             updateStreakDisplay();
+            checkRewardMilestone();
         }
 
         function updateStreakDisplay() {
@@ -3080,6 +3484,12 @@
                 } else {
                     quotaText.innerText = `${todayCount}/${dailyTargetQuota}語`;
                 }
+                // まだ振っていないご褒美くじがあれば 🎲 を出す（タップで開く）
+                let pending = false;
+                try { pending = hasPendingReward(); } catch (e) { pending = false; }
+                const stat = quotaText.closest(".stat-item");
+                if (stat) stat.classList.toggle("reward-pending", pending);
+                if (pending) quotaText.innerText += "🎲";
             }
         }
 
@@ -3169,6 +3579,7 @@ function generateSmartClozeText(item, targetType) {
             ]);
             const WORD_RE = /[一-鿿]{2,}|[ァ-ヶー]{2,}|[a-zA-Z0-9][a-zA-Z0-9\-]*[a-zA-Z0-9]/g;
             const MAX_BLANK_LEN = 20;   // 長すぎる「」は穴にしない（文章が読めなくなるため）
+            const clozeFactor = CLOZE_FACTORS[getAdaptiveLevel("cloze") - 1] || 1;   // 正解率85%に合わせた穴の数の倍率
 
             const keywordSet = new Set(
                 (item.keywords || "").split(/[\s,、・\/／（）()「」]+/).map(w => w.trim()).filter(w => w.length >= 2)
@@ -3235,14 +3646,15 @@ function generateSmartClozeText(item, targetType) {
             if (targetType === 'summary') {
                 // 2行要約：1行ごとに、40字未満 ➔ 1個／90字未満 ➔ 2個／それ以上 ➔ 3個
                 units.forEach(u => {
-                    const count = u.len < 40 ? 1 : (u.len < 90 ? 2 : 3);
+                    const base = u.len < 40 ? 1 : (u.len < 90 ? 2 : 3);
+                    const count = Math.max(1, Math.min(4, Math.round(base * clozeFactor)));   // 難しさの自動調整で増減
                     const list = inUnit(u);
                     for (let i = 0; i < count; i++) if (!pickFrom(list)) break;
                 });
             } else {
                 // 詳細説明：全体60字ごとに1個（2〜6個）。抽選で選ばれた文から1文1個ずつ
                 const total = text.replace(/\s/g, "").length;
-                const budget = Math.max(2, Math.min(6, Math.ceil(total / 60)));
+                const budget = Math.max(1, Math.min(8, Math.round(Math.max(2, Math.min(6, Math.ceil(total / 60))) * clozeFactor)));
                 const unitLists = units.map(u => inUnit(u)).filter(l => l.length > 0);
                 for (let round = 0; chosen.length < budget && round < 3; round++) {
                     const order = unitLists
@@ -3933,6 +4345,7 @@ function generateSmartClozeText(item, targetType) {
             if (qUnit) qUnit.innerText = currentItem.unit || "";
 
             if (!format.startsWith("quiz_")) quizState = null;
+            updateAdaptiveInfo();
             renderDetailsContainer(format, currentItem);
 
             hideAnswer();
@@ -4463,6 +4876,7 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                 srs: srsData,
                 customTerms: loadCustomTerms(),
                 aiSettings: aiSettings,
+                motivation: { settings: motivationSettings, adaptive: adaptiveData, reward: rewardData },
                 exportDate: new Date().toISOString()
             };
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportObj));
@@ -4503,6 +4917,15 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                     if (imported.customTerms && typeof imported.customTerms === "object" && !Array.isArray(imported.customTerms)) {
                         saveCustomTerms(imported.customTerms);
                         needReload = true;
+                    }
+                    if (imported.motivation && typeof imported.motivation === "object") {
+                        const mv = imported.motivation;
+                        if (mv.settings && typeof mv.settings === "object") { Object.assign(motivationSettings, mv.settings); saveJson(MOTIVATION_KEY, motivationSettings); }
+                        if (mv.adaptive && typeof mv.adaptive === "object") { adaptiveData = mv.adaptive; saveJson(ADAPTIVE_KEY, adaptiveData); }
+                        if (mv.reward && typeof mv.reward === "object") { Object.assign(rewardData, mv.reward); normalizeRewardData(); saveJson(REWARD_KEY, rewardData); }
+                        renderMotivationSettings();
+                        updateStreakDisplay();
+                        updateAdaptiveInfo();
                     }
                     if (imported.aiSettings && typeof imported.aiSettings === "object") {
                         Object.assign(aiSettings, imported.aiSettings);
