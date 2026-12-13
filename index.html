@@ -1642,6 +1642,13 @@
         .reward-stats { font-size: 0.72rem; color: var(--text-muted); margin-top: 10px; font-variant-numeric: tabular-nums; }
         .stat-item.reward-pending { cursor: pointer; color: var(--master-green); font-weight: 700; animation: pendingPulse 1.6s ease-in-out infinite; }
         @keyframes pendingPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+        /* ===== 💾 バックアップ ===== */
+        .backup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .backup-label { grid-column: 1 / -1; font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-top: 4px; }
+        .backup-btn { min-height: 46px; width: 100%; }
+        .backup-note { grid-column: 1 / -1; margin-bottom: 4px; }
+        .backup-paste { grid-column: 1 / -1; }
     </style>
 </head>
 <body>
@@ -2014,10 +2021,19 @@
                 <div class="setting-desc" style="margin-bottom: 15px;">
                     ※スマホの機種変更やPC↔スマホ間でのデータ移行時に学習状態を引き継ぐことができます。
                 </div>
-                <div style="display: flex; flex-direction: column; gap: 10px;">
-                    <button class="btn btn-next" onclick="exportData()">📥 バックアップの保存 (JSON出力)</button>
-                    <button class="btn btn-star" onclick="document.getElementById('import-file-input').click()">📤 バックアップの復元 (JSON読み込み)</button>
-                    <input type="file" id="import-file-input" class="btn-file-input" accept=".json" onchange="importData(event)">
+                <div class="backup-grid">
+                    <div class="backup-label">保存</div>
+                    <button class="btn btn-next backup-btn" onclick="exportData()">📤 バックアップを保存</button>
+                    <button class="btn lookup-sub-btn backup-btn" onclick="copyBackup()">📋 コピーで保存</button>
+                    <div class="setting-desc backup-note">スマホでは共有メニューが開くので「ファイルに保存」や Google ドライブ、LINE の自分用トークなどを選んでください。うまくいかないときは「コピーで保存」で、メモアプリなどに貼り付けておけます。</div>
+                    <div class="backup-label">復元</div>
+                    <button class="btn btn-star backup-btn" onclick="document.getElementById('import-file-input').click()">📂 ファイルから復元</button>
+                    <button class="btn lookup-sub-btn backup-btn" onclick="togglePasteRestore()">📋 貼り付けで復元</button>
+                    <input type="file" id="import-file-input" class="btn-file-input" accept=".json,application/json,text/plain" onchange="importData(event)">
+                    <div id="restore-paste-box" class="backup-paste" style="display:none;">
+                        <textarea id="restore-paste-text" class="import-textarea" rows="5" placeholder="コピーしておいたバックアップ（{ から } まで）を貼り付け"></textarea>
+                        <button class="btn btn-star backup-btn" onclick="restoreFromPaste()">この内容で復元する</button>
+                    </div>
                 </div>
             </div>
 
@@ -3209,6 +3225,7 @@
             if (!box || !book) return;
             const list = book.terms.filter(t => t._custom).sort((a, b) => a.localId - b.localId);
             if (count) count.textContent = `${list.length}語`;
+            if (list.length) prefetchBookFile(book.key);
             if (!list.length) {
                 box.innerHTML = `<div class="setting-desc">まだありません。AI の出力を取り込むと、ここに並びます。</div>`;
                 return;
@@ -3240,6 +3257,12 @@
                 : `      ${JSON.stringify(k)}: ${JSON.stringify(k === "id" ? Number(t.id) : String(t[k] == null ? "" : t[k]))}`);
             return `  {${eol}${lines.join("," + eol)}${eol}  },`;
         }
+        // 書き出しボタンを押した瞬間に保存画面を開けるよう、元の用語ファイルは先に読み込んでおく
+        const bookFileCache = {};
+        function prefetchBookFile(bookKey) {
+            if (bookFileCache[bookKey]) return;
+            findBookFile(bookKey).then(f => { if (f) bookFileCache[bookKey] = f; });
+        }
         async function findBookFile(bookKey) {
             const srcs = [...document.querySelectorAll("script[src]")].map(s => s.getAttribute("src")).filter(s => /terms-[^/]*\.js$/.test(s));
             const keyRe = new RegExp(`key\\s*:\\s*["']${bookKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']`);
@@ -3258,7 +3281,7 @@
             if (!book) return;
             const list = (loadCustomTerms()[book.key] || []).slice().sort((a, b) => a.id - b.id);
             if (!list.length) { showToast("この端末で追加した用語はありません"); return; }
-            const file = await findBookFile(book.key);
+            const file = bookFileCache[book.key] || await findBookFile(book.key);
             let out = "", name = file ? file.name : `terms-${book.key}.js`;
             if (file) {
                 const m = file.text.match(/(\r?\n)[ \t]*\][ \t]*\r?\n[ \t]*\}\);?\s*$/);
@@ -3273,14 +3296,9 @@
                 alert("❌ 元の用語ファイルを読み込めなかったため、書き出せませんでした。オンラインの状態でもう一度お試しください。");
                 return;
             }
-            const blob = new Blob([out], { type: "text/javascript;charset=utf-8" });
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob);
-            a.download = name;
-            document.body.appendChild(a);
-            a.click();
-            setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-            showToast(`📄 ${name} を書き出しました（${list.length}語を追加済み）`);
+            const result = await saveTextFile(name, out, "text/javascript");
+            if (result === "shared" || result === "downloaded") showToast(`📄 ${name} を書き出しました（${list.length}語を追加済み）`);
+            else if (result === "failed") alert("❌ 書き出せませんでした。");
         }
 
         // ---------- 設定（AI） ----------
@@ -4866,7 +4884,7 @@ function openTermModal(id, fromRelated = false, isBack = false) {
             }
         }
 
-        function exportData() {
+        function buildBackupObject() {
             const exportObj = {
                 starred: Array.from(starredIds),
                 mastered: Array.from(masteredIds),
@@ -4882,24 +4900,87 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                 motivation: { settings: motivationSettings, adaptive: adaptiveData, reward: rewardData },
                 exportDate: new Date().toISOString()
             };
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportObj));
-            const downloadAnchor = document.createElement('a');
-            const fileName = `ap_study_backup_${new Date().toISOString().slice(0,10)}.json`;
-            downloadAnchor.setAttribute("href", dataStr);
-            downloadAnchor.setAttribute("download", fileName);
-            document.body.appendChild(downloadAnchor);
-            downloadAnchor.click();
-            downloadAnchor.remove();
+            return exportObj;
+        }
+        function backupFileName() {
+            const d = new Date();
+            const pad = n => String(n).padStart(2, "0");
+            return `ap_study_backup_${localDateStr()}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+        }
+        // 📤 バックアップを保存：スマホは共有メニュー（「ファイルに保存」・Googleドライブ・LINE など）、PC はダウンロード
+        function exportData() {
+            const text = JSON.stringify(buildBackupObject());
+            saveTextFile(backupFileName(), text, "application/json").then(result => {
+                if (result === "downloaded") showToast("📥 バックアップを保存しました（ダウンロード）");
+                else if (result === "shared") showToast("📤 バックアップを保存しました");
+                else if (result === "failed") alert("❌ 保存できませんでした。「📋 コピーで保存」をお試しください。");
+            });
+        }
+        // 📋 コピーで保存：中身をコピーして、メモアプリや LINE の自分用トークなどに貼り付けておく
+        function copyBackup() {
+            const text = JSON.stringify(buildBackupObject());
+            copyText(text).then(ok => {
+                if (ok) showToast(`📋 バックアップをコピーしました（${Math.ceil(text.length / 1024)}KB）。メモなどに貼り付けて保存してください`);
+                else alert("❌ コピーできませんでした。「📤 バックアップを保存」をお試しください。");
+            });
+        }
+        function restoreFromPaste() {
+            const ta = document.getElementById("restore-paste-text");
+            const text = ta ? ta.value.trim() : "";
+            if (!text) { showToast("コピーしておいたバックアップを貼り付けてください"); return; }
+            if (!confirm("貼り付けたバックアップで、今の学習データを上書きして復元しますか？")) return;
+            applyBackupText(text);
+        }
+        function togglePasteRestore() {
+            const box = document.getElementById("restore-paste-box");
+            if (box) box.style.display = box.style.display === "none" ? "block" : "none";
+        }
+
+        // ファイルを端末に保存する（スマホ：共有メニュー ／ それ以外：ダウンロード）
+        //   戻り値："shared" / "downloaded" / "cancel" / "failed"
+        function saveTextFile(fileName, text, mime) {
+            let file = null;
+            try { file = new File([text], fileName, { type: mime }); } catch (e) { file = null; }
+            const isTouch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+            if (file && isTouch && navigator.canShare && navigator.share) {
+                let can = false;
+                try { can = navigator.canShare({ files: [file] }); } catch (e) { can = false; }
+                if (can) {
+                    return navigator.share({ files: [file], title: fileName })
+                        .then(() => "shared")
+                        .catch(err => err && err.name === "AbortError" ? "cancel" : downloadTextFile(fileName, text, mime));
+                }
+            }
+            return Promise.resolve(downloadTextFile(fileName, text, mime));
+        }
+        function downloadTextFile(fileName, text, mime) {
+            try {
+                const blob = new Blob([text], { type: mime });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = fileName;
+                a.rel = "noopener";
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
+                return "downloaded";
+            } catch (e) { return "failed"; }
         }
 
         function importData(event) {
-            const file = event.target.files[0];
+            const input = event.target;
+            const file = input.files[0];
             if (!file) return;
-
             const reader = new FileReader();
-            reader.onload = function(e) {
+            reader.onload = e => { applyBackupText(String(e.target.result || "")); input.value = ""; };
+            reader.onerror = () => { alert("❌ ファイルを読み込めませんでした。"); input.value = ""; };
+            reader.readAsText(file);
+        }
+        function applyBackupText(text) {
                 try {
-                    const imported = JSON.parse(e.target.result);
+                    const imported = JSON.parse(String(text).trim().replace(/^\uFEFF/, ""));
+                    if (!imported || typeof imported !== "object" || Array.isArray(imported)) throw new Error("format");
                     if (Array.isArray(imported.starred)) {
                         starredIds = new Set(imported.starred);
                         localStorage.setItem(STAR_STORAGE_KEY, JSON.stringify(Array.from(starredIds)));
@@ -4973,10 +5054,8 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                     alert("✅ データの復元（インポート）が正常に完了しました！");
                     if (needReload) location.reload();
                 } catch (err) {
-                    alert("❌ ファイルの読み込みに失敗しました。正しくバックアップされたJSONファイルかご確認ください。");
+                    alert("❌ バックアップを読み取れませんでした。保存したバックアップ（{ から } まで）をそのまま使っているかご確認ください。");
                 }
-            };
-            reader.readAsText(file);
         }
 
         function resetMasteredData() {
