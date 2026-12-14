@@ -1649,6 +1649,62 @@
         .backup-btn { min-height: 46px; width: 100%; }
         .backup-note { grid-column: 1 / -1; margin-bottom: 4px; }
         .backup-paste { grid-column: 1 / -1; }
+
+        /* ===== ⏱ 時間制モード ===== */
+        .pomo-start-btn {
+            flex-shrink: 0; border: 1px solid var(--link); color: var(--link); background: transparent;
+            border-radius: 999px; padding: 1px 7px; font-size: 0.78rem; cursor: pointer; line-height: 1.5;
+        }
+        .pomo-start-btn.running { background: var(--link); color: #fff; }
+        .pomo-bar {
+            position: sticky; top: var(--header-height); z-index: 999; cursor: pointer;
+            background: var(--ink); color: #fff; padding: 6px 14px 0;
+        }
+        body.dark-mode .pomo-bar { background: #26344d; }
+        .pomo-bar.is-break { background: var(--master-green); }
+        .pomo-bar.is-paused { background: #6b7383; }
+        .pomo-bar-main { display: flex; align-items: center; gap: 10px; max-width: 900px; margin: 0 auto; font-size: 0.82rem; font-weight: 700; }
+        .pomo-set { opacity: 0.8; font-weight: 600; font-size: 0.74rem; }
+        .pomo-time { margin-left: auto; font-size: 1.05rem; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+        .pomo-mini-btn {
+            width: 34px; height: 30px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.35);
+            background: rgba(255,255,255,0.12); color: #fff; font-size: 0.85rem; cursor: pointer;
+        }
+        .pomo-progress { height: 3px; background: rgba(255,255,255,0.2); margin: 6px -14px 0; }
+        .pomo-progress-fill { height: 100%; width: 0; background: var(--marker); transition: width 1s linear; }
+        .pomo-bar.is-break .pomo-progress-fill { background: #fff; }
+        .pomo-content { max-width: 440px; }
+        .pomo-title { font-size: 1.1rem; font-weight: 800; color: var(--ink); margin: 2px 0 6px; }
+        .pomo-desc { font-size: 0.8rem; color: var(--text-muted); line-height: 1.7; margin-bottom: 12px; }
+        .pomo-steps { display: flex; flex-direction: column; gap: 8px; }
+        .pomo-step-row { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 0.9rem; }
+        .pomo-stepper { display: flex; align-items: center; gap: 8px; }
+        .pomo-stepper button {
+            width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--border-color);
+            background: var(--card-bg); color: var(--text-main); font-size: 1.1rem; font-weight: 700; cursor: pointer;
+        }
+        .pomo-stepper b { min-width: 5.2em; text-align: center; font-variant-numeric: tabular-nums; }
+        .pomo-summary { margin: 12px 0; padding: 10px 12px; background: var(--bg-light); border-radius: var(--r-md); font-size: 0.8rem; line-height: 1.6; font-weight: 600; }
+        .pomo-opts { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+        .pomo-opt { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 600; color: var(--text-main); white-space: normal; overflow: visible; padding: 4px 0; }
+        .pomo-opt input { width: 18px; height: 18px; flex-shrink: 0; }
+        .pomo-note { font-size: 0.7rem; color: var(--text-muted); line-height: 1.6; }
+        .pomo-note:empty { display: none; }
+        .pomo-go-btn { width: 100%; min-height: 50px; margin-bottom: 10px; font-size: 1rem; }
+        .pomo-big-time { font-size: 3.6rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink); margin: 8px 0 2px; }
+        .pomo-run-sub { text-align: center; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 16px; }
+        .pomo-run-actions { display: flex; flex-direction: column; gap: 8px; }
+        .pomo-run-actions .btn { width: 100%; min-height: 46px; }
+        .pomo-stop-btn { color: var(--accent) !important; }
+        .pomo-alert {
+            position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--header-height) + 52px); z-index: 3000;
+            width: min(92vw, 420px); background: var(--card-bg); color: var(--text-main);
+            border: 2px solid var(--ink); border-radius: var(--r-lg); padding: 14px 16px 12px;
+            box-shadow: 0 12px 32px rgba(10, 20, 40, 0.3); animation: sheetUp 0.22s ease-out;
+        }
+        .pomo-alert-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 4px; }
+        .pomo-alert-body { font-size: 0.84rem; line-height: 1.7; margin-bottom: 10px; }
+        .pomo-alert-ok { width: 100%; min-height: 42px; }
     </style>
 </head>
 <body>
@@ -1659,6 +1715,17 @@
     <header>
         <h1 id="app-title">📖 用語マスター Webアプリ</h1>
     </header>
+
+    <!-- ⏱ 時間制モード：実行中だけ出るバー（タップで操作パネル） -->
+    <div id="pomo-bar" class="pomo-bar" style="display:none;" onclick="openPomoPanel()" role="timer" aria-live="off">
+        <div class="pomo-bar-main">
+            <span id="pomo-phase" class="pomo-phase">📖 勉強中</span>
+            <span id="pomo-set" class="pomo-set">1/4セット</span>
+            <span id="pomo-time" class="pomo-time">25:00</span>
+            <button id="pomo-pause-btn" class="pomo-mini-btn" onclick="event.stopPropagation(); togglePomoPause()" aria-label="一時停止">⏸</button>
+        </div>
+        <div class="pomo-progress"><div id="pomo-progress-fill" class="pomo-progress-fill"></div></div>
+    </div>
 
     <div class="nav-tabs">
         <button class="tab-btn active" onclick="switchTab('card')"><span class="tab-ico">🎯</span><span class="tab-label">暗記カード</span></button>
@@ -1690,6 +1757,7 @@
                     <span class="stat-item" title="今日の目標（ノルマ）" onclick="onQuotaStatClick()">🎯<span id="today-quota-text">0/10語</span></span>
                     <span class="stat-item" title="今日の復習（タップで開始）" onclick="startDueReview()" style="cursor:pointer;">📅復習<span id="due-count-text" class="due-chip">0語</span></span>
                     <button class="unit-progress-btn" onclick="openUnitProgress()">📊単元別</button>
+                    <button id="pomo-start-btn" class="pomo-start-btn" onclick="openPomoPanel()" aria-label="時間制モード" title="時間制モード（25分勉強＋5分休憩）">⏱</button>
                 </div>
 
                 <div class="progress-header">
@@ -2118,6 +2186,50 @@
         </div>
     </div>
 
+    <!-- ⏱ 時間制モードの設定・操作 -->
+    <div id="pomo-modal-overlay" class="modal-overlay" onclick="closePomoPanel(event)">
+        <div class="modal-content pomo-content" onclick="event.stopPropagation()">
+            <button class="modal-close-btn" onclick="closePomoPanel()">×</button>
+            <div id="pomo-setup-view">
+                <div class="pomo-title">⏱ 時間制モード</div>
+                <div class="pomo-desc">勉強と休憩をくり返して、決めたセット数だけ勉強します。切り替わる前（あと1分）と切り替わったときに知らせます。</div>
+                <div class="pomo-steps">
+                    <div class="pomo-step-row"><span>📖 勉強</span><div class="pomo-stepper"><button onclick="stepPomo('study',-1)" aria-label="勉強時間を減らす">−</button><b><span id="pomo-val-study">25</span>分</b><button onclick="stepPomo('study',1)" aria-label="勉強時間を増やす">＋</button></div></div>
+                    <div class="pomo-step-row"><span>☕ 休憩</span><div class="pomo-stepper"><button onclick="stepPomo('brk',-1)" aria-label="休憩時間を減らす">−</button><b><span id="pomo-val-brk">5</span>分</b><button onclick="stepPomo('brk',1)" aria-label="休憩時間を増やす">＋</button></div></div>
+                    <div class="pomo-step-row"><span>🔁 セット数</span><div class="pomo-stepper"><button onclick="stepPomo('sets',-1)" aria-label="セット数を減らす">−</button><b><span id="pomo-val-sets">4</span>セット</b><button onclick="stepPomo('sets',1)" aria-label="セット数を増やす">＋</button></div></div>
+                </div>
+                <div class="pomo-summary" id="pomo-summary"></div>
+                <div class="pomo-opts">
+                    <label class="pomo-opt"><input type="checkbox" id="pomo-opt-warn" onchange="setPomoOption('warn', this)"> 終わる1分前に知らせる</label>
+                    <label class="pomo-opt"><input type="checkbox" id="pomo-opt-sound" onchange="setPomoOption('sound', this)"> 音で知らせる</label>
+                    <label class="pomo-opt" id="pomo-opt-vibrate-row"><input type="checkbox" id="pomo-opt-vibrate" onchange="setPomoOption('vibrate', this)"> バイブで知らせる</label>
+                    <label class="pomo-opt"><input type="checkbox" id="pomo-opt-notify" onchange="setPomoOption('notify', this)"> スマホの通知でも知らせる（アプリが裏にあるとき）</label>
+                    <div class="pomo-note" id="pomo-notify-note"></div>
+                    <label class="pomo-opt" id="pomo-opt-wake-row"><input type="checkbox" id="pomo-opt-wake" onchange="setPomoOption('wake', this)"> 時間制モード中は画面を消さない（おすすめ）</label>
+                </div>
+                <button class="btn btn-next pomo-go-btn" onclick="startPomodoro()">▶ スタート</button>
+                <div class="pomo-note">※ スマホでは、画面を消したり別のアプリを開いたりしている間、音や通知が止まることがあります（特に iPhone）。時間は正しく進み続けるので、アプリに戻ると今の状態から再開します。確実に知らせを受けたいときは「画面を消さない」をオンにして、このアプリを開いたままにしてください。</div>
+            </div>
+            <div id="pomo-run-view" style="display:none;">
+                <div class="pomo-title" id="pomo-run-title">📖 勉強中</div>
+                <div class="pomo-big-time" id="pomo-big-time">25:00</div>
+                <div class="pomo-run-sub" id="pomo-run-sub"></div>
+                <div class="pomo-run-actions">
+                    <button class="btn btn-next" id="pomo-pause-run-btn" onclick="togglePomoPause()">⏸ 一時停止</button>
+                    <button class="btn lookup-sub-btn" id="pomo-skip-btn" onclick="skipPomoPhase()">⏭ 今すぐ休憩に入る</button>
+                    <button class="btn lookup-sub-btn pomo-stop-btn" onclick="stopPomodoro()">■ 終了する</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ⏱ 切り替わりのお知らせ -->
+    <div id="pomo-alert" class="pomo-alert" role="alert" style="display:none;">
+        <div class="pomo-alert-title" id="pomo-alert-title"></div>
+        <div class="pomo-alert-body" id="pomo-alert-body"></div>
+        <button class="btn btn-next pomo-alert-ok" onclick="hidePomoAlert()">OK</button>
+    </div>
+
     <div id="toast" class="toast"></div>
 
     <script>
@@ -2447,6 +2559,362 @@
             saveJson(MOTIVATION_KEY, motivationSettings);
             updateAdaptiveInfo();
             updateStreakDisplay();
+        }
+
+        // ===================================================================
+        // ⏱ 時間制モード（25分勉強＋5分休憩 × セット数）
+        //   ・残り時間は「開始時刻」から計算するので、アプリを閉じたり画面を消したりしてもずれない
+        //   ・知らせ方：アプリ内の表示／音／バイブ（Android）／スマホの通知（アプリが裏にあるとき）
+        //   ・勉強中は画面を消さないようにできる（知らせを確実に出すため）
+        // ===================================================================
+        const POMO_KEY = "AP_STUDY_POMODORO";
+        const POMO_PREF_KEY = "AP_STUDY_POMO_PREFS";
+        let pomoPrefs = Object.assign({ study: 25, brk: 5, sets: 4, warn: true, sound: true, vibrate: true, notify: false, wake: true }, loadJson(POMO_PREF_KEY, {}));
+        let pomo = loadJson(POMO_KEY, null);
+        let pomoTimer = null, pomoAudio = null, pomoWake = null, pomoAlertTimer = null;
+        const POMO_LIMITS = { study: [5, 90, 5], brk: [1, 30, 1], sets: [1, 12, 1] };
+
+        function savePomo() { if (pomo) saveJson(POMO_KEY, pomo); else { try { localStorage.removeItem(POMO_KEY); } catch (e) {} } }
+        function savePomoPrefs() { saveJson(POMO_PREF_KEY, pomoPrefs); }
+        function fmtClock(ms) {
+            const sec = Math.max(0, Math.ceil(ms / 1000));
+            return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+        }
+        function fmtDuration(min) {
+            const h = Math.floor(min / 60), m = min % 60;
+            return h ? `${h}時間${m ? m + "分" : ""}` : `${m}分`;
+        }
+        function fmtTimeOfDay(ts) {
+            const d = new Date(ts);
+            return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+        }
+        function pomoTotalMin(p) { return p.sets * (p.study + p.brk) - p.brk; }   // 最後の休憩はなし
+
+        // 今どの区間（勉強／休憩）にいて、残りが何ミリ秒か
+        function pomoInfo(now) {
+            const s = pomo.study * 60000, b = pomo.brk * 60000, cycle = s + b;
+            const total = pomo.sets * cycle - b;
+            const el = (pomo.pausedAt || now) - pomo.start - pomo.pausedMs;
+            if (el >= total) return { done: true, total, el };
+            const set = Math.floor(el / cycle);
+            const inCycle = el - set * cycle;
+            const isBreak = inCycle >= s;
+            return {
+                done: false, set, isBreak, total, el,
+                phaseIdx: set * 2 + (isBreak ? 1 : 0),
+                phaseLen: isBreak ? b : s,
+                remain: isBreak ? cycle - inCycle : s - inCycle,
+                endAt: now + (total - el),
+            };
+        }
+
+        // ---------- 知らせる ----------
+        function pomoEnsureAudio() {
+            try {
+                if (!pomoAudio) {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctx) return;
+                    pomoAudio = new Ctx();
+                }
+                if (pomoAudio.state === "suspended") pomoAudio.resume();
+            } catch (e) {}
+        }
+        const POMO_SOUNDS = {
+            warn: [[880, 0.14], [880, 0.14]],
+            break: [[660, 0.22], [880, 0.4]],
+            study: [[880, 0.18], [660, 0.18], [880, 0.32]],
+            done: [[523, 0.18], [659, 0.18], [784, 0.18], [1047, 0.6]],
+        };
+        function pomoBeep(kind) {
+            if (!pomoPrefs.sound || !pomoAudio) return;
+            try {
+                const ctx = pomoAudio;
+                let t = ctx.currentTime + 0.03;
+                (POMO_SOUNDS[kind] || POMO_SOUNDS.warn).forEach(([freq, dur]) => {
+                    const o = ctx.createOscillator(), g = ctx.createGain();
+                    o.type = "sine";
+                    o.frequency.value = freq;
+                    g.gain.setValueAtTime(0.0001, t);
+                    g.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
+                    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                    o.connect(g);
+                    g.connect(ctx.destination);
+                    o.start(t);
+                    o.stop(t + dur + 0.05);
+                    t += dur + 0.07;
+                });
+            } catch (e) {}
+        }
+        function pomoVibrate(kind) {
+            if (!pomoPrefs.vibrate || !navigator.vibrate) return;
+            try { navigator.vibrate(kind === "warn" ? [150] : (kind === "done" ? [300, 120, 300, 120, 500] : [250, 120, 250])); } catch (e) {}
+        }
+        function pomoSystemNotify(title, body) {
+            if (!pomoPrefs.notify || !("Notification" in window) || Notification.permission !== "granted") return;
+            if (document.visibilityState === "visible") return;   // 画面を見ているときはアプリ内の表示だけ
+            const opts = { body, icon: "icon-192.png", badge: "icon-192.png", tag: "pomodoro", renotify: true, vibrate: [250, 120, 250] };
+            const fallback = () => { try { new Notification(title, opts); } catch (e) {} };
+            if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+                navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification(title, opts) : fallback()).catch(fallback);
+            } else fallback();
+        }
+        function showPomoAlert(title, body, sticky) {
+            const box = document.getElementById("pomo-alert");
+            if (!box) return;
+            document.getElementById("pomo-alert-title").textContent = title;
+            document.getElementById("pomo-alert-body").textContent = body;
+            box.style.display = "block";
+            clearTimeout(pomoAlertTimer);
+            if (!sticky) pomoAlertTimer = setTimeout(hidePomoAlert, 7000);
+        }
+        function hidePomoAlert() {
+            clearTimeout(pomoAlertTimer);
+            const box = document.getElementById("pomo-alert");
+            if (box) box.style.display = "none";
+        }
+        function pomoAnnounce(kind, info) {
+            const n = pomo.sets;
+            let title = "", body = "", sticky = false;
+            if (kind === "warn") {
+                title = info.isBreak ? "⏰ あと1分で勉強再開" : "⏰ あと1分で休憩";
+                body = info.isBreak ? `${info.set + 2}/${n}セット目の準備をしましょう。` : "キリの悪いところ（次の1問を読んだところ）でやめると、休憩のあと始めやすくなります。";
+            } else if (kind === "break") {
+                title = "☕ 休憩スタート";
+                body = `${info.set + 1}/${n}セットの勉強おつかれさま。${pomo.brk}分休みましょう（目と肩を休めて）。`;
+                sticky = true;
+            } else if (kind === "study") {
+                title = "📖 勉強再開";
+                body = `${info.set + 1}/${n}セット目、${pomo.study}分スタート。`;
+                sticky = true;
+            } else if (kind === "done") {
+                const solved = pomo.startDate === localDateStr() ? Math.max(0, todayCount - pomo.startCount) : null;
+                title = `🎉 全${n}セット完了！`;
+                body = `${fmtDuration(pomo.sets * pomo.study)}の勉強おつかれさまでした。` + (solved !== null ? `この時間で${solved}問に取り組みました。` : "");
+                sticky = true;
+            }
+            showPomoAlert(title, body, sticky);
+            pomoBeep(kind);
+            pomoVibrate(kind);
+            pomoSystemNotify(title, body);
+        }
+
+        // ---------- 画面を消さない ----------
+        async function pomoRequestWake() {
+            if (!pomo || !pomoPrefs.wake || !("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+            if (pomoWake && !pomoWake.released) return;
+            try { pomoWake = await navigator.wakeLock.request("screen"); } catch (e) { pomoWake = null; }
+        }
+        function pomoReleaseWake() {
+            try { if (pomoWake) pomoWake.release(); } catch (e) {}
+            pomoWake = null;
+        }
+
+        // ---------- 進行 ----------
+        function pomoTick() {
+            if (!pomo) return;
+            const now = Date.now();
+            const info = pomoInfo(now);
+            if (info.done) { finishPomodoro(true); return; }
+            if (info.phaseIdx !== pomo.lastPhase) {
+                pomo.lastPhase = info.phaseIdx;
+                savePomo();
+                pomoAnnounce(info.isBreak ? "break" : "study", info);
+            } else if (pomo.warn && !pomo.pausedAt && info.phaseLen > 90000 && info.remain <= 60000 && info.remain > 5000 && !pomo.warned[info.phaseIdx]) {
+                pomo.warned[info.phaseIdx] = true;
+                savePomo();
+                pomoAnnounce("warn", info);
+            }
+            updatePomoUi(info);
+        }
+        function startPomoTicker() {
+            clearInterval(pomoTimer);
+            pomoTimer = setInterval(pomoTick, 1000);
+            pomoTick();
+        }
+        function startPomodoro() {
+            pomoEnsureAudio();
+            const go = () => {
+                pomo = {
+                    start: Date.now(), study: pomoPrefs.study, brk: pomoPrefs.brk, sets: pomoPrefs.sets,
+                    warn: pomoPrefs.warn, pausedAt: 0, pausedMs: 0, lastPhase: 0, warned: {},
+                    startCount: todayCount, startDate: localDateStr(),
+                };
+                savePomo();
+                closePomoPanel();
+                pomoRequestWake();
+                startPomoTicker();
+                showPomoAlert("📖 勉強スタート", `1/${pomo.sets}セット目、${pomo.study}分。終了予定は${fmtTimeOfDay(Date.now() + pomoTotalMin(pomo) * 60000)}です。`, false);
+                pomoBeep("study");
+            };
+            if (pomoPrefs.notify && "Notification" in window && Notification.permission === "default") {
+                Notification.requestPermission().then(p => {
+                    if (p !== "granted") showToast("通知が許可されなかったため、アプリ内の表示と音で知らせます");
+                    go();
+                }).catch(go);
+            } else go();
+        }
+        function finishPomodoro(announce) {
+            if (!pomo) return;
+            clearInterval(pomoTimer);
+            pomoTimer = null;
+            if (announce) pomoAnnounce("done", null);
+            pomo = null;
+            savePomo();
+            pomoReleaseWake();
+            updatePomoUi(null);
+            closePomoPanel();
+        }
+        function togglePomoPause() {
+            if (!pomo) return;
+            pomoEnsureAudio();
+            const now = Date.now();
+            if (pomo.pausedAt) {
+                pomo.pausedMs += now - pomo.pausedAt;
+                pomo.pausedAt = 0;
+                pomoRequestWake();
+                showToast("▶ 再開しました");
+            } else {
+                pomo.pausedAt = now;
+                showToast("⏸ 一時停止しました");
+            }
+            savePomo();
+            pomoTick();
+            renderPomoPanel();
+        }
+        function skipPomoPhase() {
+            if (!pomo) return;
+            pomoEnsureAudio();
+            if (pomo.pausedAt) { pomo.pausedMs += Date.now() - pomo.pausedAt; pomo.pausedAt = 0; }
+            const info = pomoInfo(Date.now());
+            if (info.done) return;
+            pomo.pausedMs -= info.remain;   // 今の区間の残りを飛ばす
+            savePomo();
+            pomoTick();
+            renderPomoPanel();
+        }
+        function stopPomodoro() {
+            if (!pomo) return;
+            if (!confirm("時間制モードを終了しますか？")) return;
+            clearInterval(pomoTimer);
+            pomoTimer = null;
+            pomo = null;
+            savePomo();
+            pomoReleaseWake();
+            hidePomoAlert();
+            updatePomoUi(null);
+            closePomoPanel();
+            showToast("■ 時間制モードを終了しました");
+        }
+
+        // ---------- 表示 ----------
+        function updatePomoUi(info) {
+            const bar = document.getElementById("pomo-bar");
+            const startBtn = document.getElementById("pomo-start-btn");
+            if (!bar) return;
+            if (!pomo || !info) {
+                bar.style.display = "none";
+                document.body.classList.remove("pomo-running");
+                if (startBtn) startBtn.classList.remove("running");
+                return;
+            }
+            bar.style.display = "block";
+            document.body.classList.add("pomo-running");
+            bar.classList.toggle("is-break", info.isBreak);
+            bar.classList.toggle("is-paused", !!pomo.pausedAt);
+            if (startBtn) startBtn.classList.add("running");
+            document.getElementById("pomo-phase").textContent = pomo.pausedAt ? "⏸ 一時停止中" : (info.isBreak ? "☕ 休憩中" : "📖 勉強中");
+            document.getElementById("pomo-set").textContent = `${info.set + 1}/${pomo.sets}セット`;
+            document.getElementById("pomo-time").textContent = fmtClock(info.remain);
+            document.getElementById("pomo-pause-btn").textContent = pomo.pausedAt ? "▶" : "⏸";
+            document.getElementById("pomo-pause-btn").setAttribute("aria-label", pomo.pausedAt ? "再開" : "一時停止");
+            const pct = Math.min(100, Math.max(0, (1 - info.remain / info.phaseLen) * 100));
+            document.getElementById("pomo-progress-fill").style.width = pct + "%";
+            const overlay = document.getElementById("pomo-modal-overlay");
+            if (overlay && overlay.style.display === "flex" && document.getElementById("pomo-run-view").style.display !== "none") renderPomoRun(info);
+        }
+        function renderPomoRun(info) {
+            if (!pomo || !info || info.done) return;
+            document.getElementById("pomo-run-title").textContent = `${pomo.pausedAt ? "⏸ 一時停止中" : (info.isBreak ? "☕ 休憩中" : "📖 勉強中")}（${info.set + 1}/${pomo.sets}セット）`;
+            document.getElementById("pomo-big-time").textContent = fmtClock(info.remain);
+            const solved = pomo.startDate === localDateStr() ? Math.max(0, todayCount - pomo.startCount) : 0;
+            document.getElementById("pomo-run-sub").textContent = `終了予定 ${pomo.pausedAt ? "（停止中）" : fmtTimeOfDay(info.endAt)} ・ この時間で${solved}問`;
+            document.getElementById("pomo-pause-run-btn").textContent = pomo.pausedAt ? "▶ 再開" : "⏸ 一時停止";
+            document.getElementById("pomo-skip-btn").textContent = info.isBreak ? "⏭ 休憩を切り上げる" : "⏭ 今すぐ休憩に入る";
+        }
+        function renderPomoSetup() {
+            ["study", "brk", "sets"].forEach(k => { document.getElementById(`pomo-val-${k}`).textContent = pomoPrefs[k]; });
+            ["warn", "sound", "vibrate", "notify", "wake"].forEach(k => {
+                const el = document.getElementById(`pomo-opt-${k}`);
+                if (el) el.checked = !!pomoPrefs[k];
+            });
+            const total = pomoTotalMin(pomoPrefs);
+            document.getElementById("pomo-summary").textContent =
+                `勉強${pomoPrefs.study}分＋休憩${pomoPrefs.brk}分 × ${pomoPrefs.sets}セット ＝ 合計${fmtDuration(total)}（終了予定 ${fmtTimeOfDay(Date.now() + total * 60000)}）`;
+            const vib = document.getElementById("pomo-opt-vibrate-row");
+            if (vib) vib.style.display = navigator.vibrate ? "" : "none";
+            const wake = document.getElementById("pomo-opt-wake-row");
+            if (wake) wake.style.display = ("wakeLock" in navigator) ? "" : "none";
+            const notifyNote = document.getElementById("pomo-notify-note");
+            if (notifyNote) {
+                const supported = "Notification" in window;
+                notifyNote.textContent = !supported
+                    ? "この端末・表示方法では通知が使えません（iPhone はホーム画面に追加したアプリで使えます）"
+                    : (Notification.permission === "denied" ? "通知がブロックされています。端末やブラウザの設定で許可してください" : "");
+            }
+        }
+        function renderPomoPanel() {
+            const running = !!pomo;
+            document.getElementById("pomo-setup-view").style.display = running ? "none" : "block";
+            document.getElementById("pomo-run-view").style.display = running ? "block" : "none";
+            if (running) renderPomoRun(pomoInfo(Date.now()));
+            else renderPomoSetup();
+        }
+        function openPomoPanel() {
+            pomoEnsureAudio();
+            renderPomoPanel();
+            document.getElementById("pomo-modal-overlay").style.display = "flex";
+        }
+        function closePomoPanel(event) {
+            if (event) event.stopPropagation();
+            const o = document.getElementById("pomo-modal-overlay");
+            if (o) o.style.display = "none";
+        }
+        function stepPomo(key, dir) {
+            const [min, max, step] = POMO_LIMITS[key];
+            pomoPrefs[key] = Math.min(max, Math.max(min, pomoPrefs[key] + dir * step));
+            savePomoPrefs();
+            renderPomoSetup();
+        }
+        function setPomoOption(key, el) {
+            pomoPrefs[key] = !!el.checked;
+            savePomoPrefs();
+            if (key === "notify" && el.checked && "Notification" in window && Notification.permission === "default") {
+                Notification.requestPermission().then(() => renderPomoSetup()).catch(() => {});
+            }
+            if (key === "sound" && el.checked) { pomoEnsureAudio(); pomoBeep("warn"); }
+            renderPomoSetup();
+        }
+
+        // 起動時・画面に戻ったとき
+        function initPomodoro() {
+            if (pomo && typeof pomo.start === "number") {
+                const info = pomoInfo(Date.now());
+                if (info.done) {
+                    // アプリを閉じている間に終わっていた
+                    const endedAgo = info.el - info.total;
+                    finishPomodoro(endedAgo < 60 * 60000);
+                } else {
+                    startPomoTicker();
+                }
+            } else {
+                pomo = null;
+                savePomo();
+            }
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible" && pomo) { pomoTick(); pomoRequestWake(); }
+            });
+            // 音は「画面に触れたあと」でないと鳴らせない端末があるため、触れるたびに準備しておく
+            document.addEventListener("pointerdown", () => { if (pomo) pomoEnsureAudio(); }, { passive: true });
         }
 
         const ALL_TERMS = [];
@@ -3423,6 +3891,7 @@
             renderReviewTable();
             renderAiSettings();
             renderMotivationSettings();
+            initPomodoro();
             syncRewardDate();
             updateStreakDisplay();
             renderLookupTab();
