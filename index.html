@@ -1521,6 +1521,13 @@
                 animation: sheetUp 0.22s ease-out;
             }
             .toast { bottom: calc(var(--nav-h) + var(--action-h) + var(--safe-b) + 14px); }
+
+            /* 一番上で下に引っぱると閉じる（つまみで「引っぱれる」ことを示す） */
+            .modal-content { overscroll-behavior: contain; }
+            .modal-content::before {
+                content: ""; display: block; width: 40px; height: 5px; border-radius: 999px;
+                background: var(--border-color); margin: -8px auto 12px;
+            }
         }
         @keyframes sheetUp {
             from { transform: translateY(40px); opacity: 0.6; }
@@ -1728,6 +1735,45 @@
         /* 問題では用語名のかっこ（正式名称）を隠し、正解表示で出す */
         .term-expansion { display: none; font-size: 0.62em; font-weight: 600; color: var(--text-muted); }
         .term-expansion.shown { display: inline; }
+
+        /* 上の1行がはみ出すときの詰め表示 */
+        .stats-row.compact { gap: 4px; }
+        .stats-row.compact .stat-label { display: none; }
+        .stats-row.compact .unit-progress-btn { padding: 2px 6px; }
+        /* 「要約の1行だけ」モードの正解欄：2行要約の全体 */
+        .ans-sub-summary { margin-top: 8px; font-size: 0.88rem; font-weight: normal; line-height: 1.75; text-align: left; white-space: pre-wrap; color: var(--text-main); }
+
+        /* ===== 4択：回答と解説（4つの選択肢の下にまとめて表示） ===== */
+        .quiz-review { margin-top: 14px; text-align: left; white-space: normal; display: flex; flex-direction: column; gap: 8px; }
+        .quiz-review[hidden] { display: none; }
+        .qr-title { font-size: 0.8rem; font-weight: 800; color: var(--text-muted); }
+        .qr-item {
+            border: 1.5px solid var(--border-color);
+            border-radius: var(--r-md); padding: 10px 12px; background: var(--card-bg);
+        }
+        .qr-item.is-correct { border: 2px solid var(--master-green); }
+        .qr-item.is-wrong { border: 2px solid var(--accent); }
+        .qr-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; font-size: 0.86rem; }
+        .qr-head .quiz-mark {
+            display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 1.6em; min-width: 1.6em;
+            border-radius: 50%; background: var(--bg-light); color: var(--link); font-size: 0.78rem;
+        }
+        .qr-item.is-correct .quiz-mark { background: var(--master-green); color: #fff; }
+        .qr-item.is-wrong .quiz-mark { background: var(--accent); color: #fff; }
+        .qr-term { flex: 1 1 auto; min-width: 0; }
+        .qr-badge { font-size: 0.68rem; font-weight: 700; border-radius: 999px; padding: 1px 8px; border: 1px solid currentColor; white-space: nowrap; }
+        .qr-badge.ok { color: var(--master-green); }
+        .qr-badge.ng { color: var(--accent); }
+        .qr-def { font-size: 0.82rem; line-height: 1.6; margin-top: 6px; color: var(--text-main); }
+
+        /* 🧩 選択肢専用の用語 */
+        .qr-badge.dummy { color: var(--text-muted); border-style: dashed; }
+        .qr-diff { font-size: 0.76rem; line-height: 1.6; margin-top: 6px; color: var(--text-muted); }
+        .lookup-dummy-chip {
+            display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px dashed var(--border-color);
+            border-radius: 999px; font-size: 0.76rem; font-weight: 600; color: var(--text-main); background: var(--bg-light); cursor: pointer;
+        }
+        .import-kind { display: inline-block; font-size: 0.66rem; font-weight: 700; border: 1px dashed var(--text-muted); color: var(--text-muted); border-radius: 999px; padding: 0 6px; margin-left: 6px; vertical-align: 1px; }
     </style>
 </head>
 <body>
@@ -1778,8 +1824,8 @@
                 <div class="streak-container stats-row">
                     <span class="stat-item" title="連続学習日数">🔥<span id="streak-days-text">0日目</span></span>
                     <span class="stat-item" title="今日の目標（ノルマ）" onclick="onQuotaStatClick()">🎯<span id="today-quota-text">0/10語</span></span>
-                    <span class="stat-item" title="今日の復習（タップで開始）" onclick="startDueReview()" style="cursor:pointer;">📅復習<span id="due-count-text" class="due-chip">0語</span></span>
-                    <button class="unit-progress-btn" onclick="openUnitProgress()">📊単元別</button>
+                    <span class="stat-item" title="今日の復習（タップで開始）" onclick="startDueReview()" style="cursor:pointer;">📅<span class="stat-label">復習</span><span id="due-count-text" class="due-chip">0語</span></span>
+                    <button class="unit-progress-btn" onclick="openUnitProgress()" aria-label="単元別の習熟度">📊<span class="stat-label">単元別</span></button>
                     <button id="pomo-start-btn" class="pomo-start-btn" onclick="openPomoPanel()" aria-label="時間制モード" title="時間制モード（25分勉強＋5分休憩）">⏱</button>
                 </div>
 
@@ -1796,7 +1842,7 @@
             <div class="card-control-panel">
                 <div>
                     <label for="format-select">⚙️ 出題形式</label>
-                    <select id="format-select" onchange="onFormatChange()">
+                    <select id="format-select" onchange="onFormatChange()" autocomplete="off">
                         <optgroup label="通常モード">
                             <option value="term_summary">1. 用語 ➔ 2行要約</option>
                             <option value="summary_term">2. 2行要約 ➔ 用語</option>
@@ -1809,7 +1855,8 @@
                         </optgroup>
                         <optgroup label="🎯 4択クイズ (自動採点)">
                             <option value="quiz_summary">7. 4択：2行要約 ➔ 用語</option>
-                            <option value="quiz_def30">8. 4択：30字定義 ➔ 用語</option>
+                            <option value="quiz_summary1">8. 4択：要約の1行だけ ➔ 用語（むずかしめ）</option>
+                            <option value="quiz_def30">9. 4択：30字定義 ➔ 用語</option>
                         </optgroup>
                     </select>
                 </div>
@@ -1924,13 +1971,14 @@
                 <div class="lookup-sub-btns">
                     <button class="btn lookup-sub-btn" onclick="copyAiRequest()">📋 依頼文をコピー</button>
                     <button class="btn lookup-sub-btn" onclick="copyAddCommand()">📋「アプリに追加お願い」</button>
+                    <button class="btn lookup-sub-btn" onclick="copyDistractorCommand()">📋「選択肢専用で追加お願い」</button>
                     <button class="btn lookup-sub-btn" onclick="openAiApp()">↗ <span id="lookup-open-label">Claude を開く</span></button>
                 </div>
             </div>
 
             <div class="setting-section lookup-section">
                 <h3>📥 AIの出力を取り込む</h3>
-                <div class="setting-desc">AI に「アプリに追加お願い」と送ると出てくるコード（{ "id": … } の部分）を、そのまま貼り付けてください。複数の用語をまとめて貼っても大丈夫です。</div>
+                <div class="setting-desc">AI に「アプリに追加お願い」（または「選択肢専用で追加お願い」）と送ると出てくるコード（{ … } の部分）を、そのまま貼り付けてください。複数の用語をまとめて貼っても大丈夫です。</div>
                 <textarea id="import-text" class="import-textarea" rows="6" placeholder='{&#10;    "id": 113,&#10;    "term": "…",&#10;    …&#10;},'></textarea>
                 <button class="btn lookup-sub-btn lookup-wide-btn" onclick="previewImport()">🔍 内容を確認する</button>
                 <div id="import-preview" class="import-preview"></div>
@@ -2479,6 +2527,14 @@
         function hasPendingReward() {
             return motivationSettings.reward && rewardData.date === localDateStr() && rewardData.pending.length > 0;
         }
+        // 上の1行（連続・目標・復習・単元別・⏱）がはみ出すときは、「復習」「単元別」の文字を省いて詰める
+        function fitStatsRow() {
+            const row = document.querySelector(".stats-row");
+            if (!row) return;
+            row.classList.remove("compact");
+            if (row.scrollWidth > row.clientWidth + 1) row.classList.add("compact");
+        }
+        window.addEventListener("resize", () => { try { fitStatsRow(); } catch (e) {} });
         function onQuotaStatClick() {
             if (hasPendingReward()) openRewardModal();
         }
@@ -2963,6 +3019,61 @@
             book.unitOrder = order.filter(u => book.terms.some(t => t.unit === u) || (book.units || []).includes(u));
         });
 
+        // ===== 🧩 選択肢専用の用語（4択のハズレの選択肢としてだけ使う。出題・辞書・習熟度には入れない） =====
+        //   用語データ側：(window.TERM_DISTRACTORS ||= {})["試験のkey"] = [ { "kind":"distractor", "id":1, "term":…, "unit":…, "summary":…, "def30":…, "diff":…, "related":[…] }, … ]
+        //   「調べる」タブで取り込んだものは、この端末に保存して合流させる（用語と同じ仕組み）
+        const DISTRACTOR_ID_BASE = 50000;   // 内部番号＝試験の idOffset ＋ 50000 ＋ 番号（本用語と重ならないように）
+        const MAX_DISTRACTORS_PER_QUIZ = 2;  // 1問のハズレ3つのうち、選択肢専用は最大2つ（本用語どうしの見分けも練習するため）
+        const CUSTOM_DISTRACTORS_KEY = "AP_STUDY_CUSTOM_DISTRACTORS";
+        function loadCustomDistractors() {
+            try {
+                const v = JSON.parse(localStorage.getItem(CUSTOM_DISTRACTORS_KEY) || "{}");
+                return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+            } catch (e) { return {}; }
+        }
+        function saveCustomDistractors(store) {
+            try { localStorage.setItem(CUSTOM_DISTRACTORS_KEY, JSON.stringify(store)); return true; } catch (e) { return false; }
+        }
+        const ALL_DISTRACTORS = [];
+        (function buildDistractors() {
+            const fileData = window.TERM_DISTRACTORS || {};
+            const store = loadCustomDistractors();
+            const norm = s => String(s || "").normalize("NFKC").replace(/\s/g, "").toLowerCase();
+            let changed = false;
+            TERM_BOOK_LIST.forEach(book => {
+                const offset = Number(book.idOffset) || 0;
+                const list = (Array.isArray(fileData[book.key]) ? fileData[book.key] : []).filter(d => d && typeof d.id === "number" && d.term).map(d => Object.assign({}, d));
+                const custom = Array.isArray(store[book.key]) ? store[book.key] : [];
+                const kept = [];
+                custom.forEach(cd => {
+                    if (!cd || typeof cd.id !== "number" || !cd.term) { changed = true; return; }
+                    const same = list.find(d => d.id === cd.id);
+                    if (same) {
+                        if (norm(same.term) === norm(cd.term)) { changed = true; return; }   // ファイルに取り込み済み
+                        cd.id = Math.max(0, ...list.map(d => d.id), ...custom.map(d => Number(d && d.id) || 0)) + 1;
+                        changed = true;
+                    }
+                    kept.push(cd);
+                    list.push(Object.assign({}, cd, { _custom: true }));
+                });
+                if (custom.length || store[book.key]) store[book.key] = kept;
+                book.distractors = list.map(d => {
+                    const item = Object.assign({}, d, {
+                        localId: d.id,
+                        id: offset + DISTRACTOR_ID_BASE + d.id,
+                        bookKey: book.key,
+                        isDistractor: true,
+                        unit: d.unit || UNCATEGORIZED_UNIT,
+                        relatedUids: (Array.isArray(d.related) ? d.related : []).map(r => offset + Number(r)),
+                        keywords: "", details: "", exam: "",
+                    });
+                    ALL_DISTRACTORS.push(item);
+                    return item;
+                });
+            });
+            if (changed) saveCustomDistractors(store);
+        })();
+
         const SCOPE_BOOK_KEY = "AP_STUDY_SCOPE_BOOK";
         const SCOPE_UNIT_KEY = "AP_STUDY_SCOPE_UNIT";
         let currentBookKey = localStorage.getItem(SCOPE_BOOK_KEY) || (TERM_BOOK_LIST[0] && TERM_BOOK_LIST[0].key) || "";
@@ -3186,9 +3297,9 @@
         const similarityCache = {};
         function getSimilarityIndex(bookKey) {
             if (similarityCache[bookKey]) return similarityCache[bookKey];
-            const items = ALL_TERMS.filter(t => t.bookKey === bookKey);
+            const items = ALL_TERMS.filter(t => t.bookKey === bookKey).concat(ALL_DISTRACTORS.filter(t => t.bookKey === bookKey));
             const grams = items.map(t => {
-                const text = [t.summary, t.keywords, t.details, t.exam].join(" ").replace(/[\s「」『』（）()・、。\/／：:＝=➔→\-.,]/g, "");
+                const text = [t.summary, t.keywords, t.details, t.exam, t.isDistractor ? `${t.def30 || ""} ${t.diff || ""}` : ""].join(" ").replace(/[\s「」『』（）()・、。\/／：:＝=➔→\-.,]/g, "");
                 const m = new Map();
                 for (let i = 0; i < text.length - 1; i++) {
                     const g = text.slice(i, i + 2);
@@ -3230,6 +3341,20 @@
                 return false;
             });
         }
+        // レベル5で2位・3位・4位…が選ばれやすさの重み（下の順位ほど出にくい）
+        const LEVEL5_WEIGHTS = [10, 8, 3, 2, 1];
+        // 重みに比例したくじで、重なりなく count 個選ぶ
+        function weightedPick(list, weights, count) {
+            const pool = list.map((t, i) => ({ t, w: weights[i] || 0 })).filter(x => x.w > 0);
+            const out = [];
+            while (out.length < count && pool.length) {
+                let r = Math.random() * pool.reduce((sum, x) => sum + x.w, 0);
+                let i = 0;
+                while (i < pool.length - 1 && (r -= pool[i].w) >= 0) i++;
+                out.push(pool.splice(i, 1)[0].t);
+            }
+            return out;
+        }
         function pickDistractors(item, questionText) {
             const index = getSimilarityIndex(item.bookKey);
             const others = index.items.filter(t => t.id !== item.id && !termAppearsIn(questionText, t) && t.term !== item.term);
@@ -3242,6 +3367,7 @@
                   .sort((a, b) => b.s - a.s).forEach(x => add(x.t));                    // ② 似ている順
             // 難しさ（正解率85%に合わせた自動調整）で、どれだけ紛らわしい選択肢を混ぜるかを変える
             //   レベル3（標準）：最も紛らわしい上位3つから2つ＋その次の4つから1つ
+            //   レベル5：1位は固定＋2〜6位から重みつきで2つ（2・3位がよく出て、4〜6位はたまに出る）
             const level = getAdaptiveLevel("quiz");
             let picked;
             if (level <= 1) picked = shuffleArray(ranked.slice(6, 20)).slice(0, 3);                                   // 似ていないものから
@@ -3252,9 +3378,21 @@
                 picked = head.slice(0, 2).concat(tail.length ? tail.slice(0, 1) : head.slice(2, 3));
             }
             else if (level === 4) picked = shuffleArray(ranked.slice(0, 4)).slice(0, 3);
-            else picked = ranked.slice(0, 3);                                                                        // 最も紛らわしい3つ
-            for (const t of ranked) { if (picked.length >= 3) break; if (!picked.includes(t)) picked.push(t); }
-            return picked.slice(0, 3);
+            else {
+                // レベル5：1位は必ず入れる。残り2つは2位以下から、下の順位ほど出にくい重みつきのくじで選ぶ
+                //   （顔ぶれが毎回同じだと「このメンバーならこれが正解」と覚えてしまうため）
+                picked = ranked.slice(0, 1).concat(weightedPick(ranked.slice(1, 1 + LEVEL5_WEIGHTS.length), LEVEL5_WEIGHTS, 2));
+            }
+            // 選択肢専用の用語は最大2つまで（多いときは、次に紛らわしい本用語に入れ替える）
+            let dummies = 0;
+            picked = picked.filter(t => !t.isDistractor || ++dummies <= MAX_DISTRACTORS_PER_QUIZ);
+            for (const t of ranked) {
+                if (picked.length >= 3) break;
+                if (picked.includes(t)) continue;
+                if (t.isDistractor && picked.filter(x => x.isDistractor).length >= MAX_DISTRACTORS_PER_QUIZ) continue;
+                picked.push(t);
+            }
+            return shuffleArray(picked.slice(0, 3));
         }
         let quizState = null;   // { options:[item...], answered:bool }
         // 問題を出すときは、用語名のうしろの（正式名称・分解）を隠す（答えのヒントになるため）
@@ -3278,15 +3416,22 @@
         function renderQuiz(format) {
             const qText = document.getElementById("question-text");
             const isDef = format === "quiz_def30";
-            const source = isDef ? String(currentItem.def30 || "").replace(/（\d+文字）\s*$/, "") : currentItem.summary;
+            let source = isDef ? String(currentItem.def30 || "").replace(/（\d+文字）\s*$/, "") : currentItem.summary;
+            if (format === "quiz_summary1") source = pickOneSummaryLine(currentItem);
             const questionHtml = emphasizeQuotes(maskedQuestionHtml(source, currentItem), true);
             const options = shuffleArray([currentItem, ...pickDistractors(currentItem, source)]);
             quizState = { options, answered: false };
             const marks = ["A", "B", "C", "D"];
             qText.innerHTML = `<div class="quiz-question"><div class="masked-question">${questionHtml}</div>
                 <div class="quiz-options">${options.map((o, i) =>
-                    `<div class="quiz-option-wrap"><button class="quiz-option" onclick="answerQuiz(${i})"><span class="quiz-mark">${marks[i]}</span><span class="quiz-opt-label">${escapeHtml(questionTermName(o))}</span></button><div class="quiz-explain" id="quiz-explain-${i}" hidden></div></div>`).join("")}
-                </div><div id="quiz-result" class="quiz-result"></div></div>`;
+                    `<button class="quiz-option" onclick="answerQuiz(${i})"><span class="quiz-mark">${marks[i]}</span><span class="quiz-opt-label">${escapeHtml(questionTermName(o))}</span></button>`).join("")}
+                </div><div id="quiz-result" class="quiz-result"></div><div id="quiz-review" class="quiz-review" hidden></div></div>`;
+        }
+        // 「要約の1行だけ」モード：2行要約のうち1行を毎回ランダムに選ぶ（手がかりが半分になる）
+        function pickOneSummaryLine(item) {
+            const lines = String(item.summary || "").split("\n").map(l => l.trim()).filter(l => l.replace(/^・/, "").length >= 8);
+            if (lines.length <= 1) return String(item.summary || "");
+            return lines[Math.floor(Math.random() * lines.length)];
         }
         // 答えたあと、ほかの3つの選択肢に「30字定義」を出す（タップで2行要約・詳細）
         function quizShortDef(item) {
@@ -3295,23 +3440,34 @@
             const first = String(item.summary || "").split("\n")[0].replace(/^・/, "");
             return first.replace(/[「」]/g, "");
         }
+        // 答えたあと、4つの選択肢の下に「回答と解説」を A〜D の順でまとめて出す
         function showQuizExplanations(chosenIndex) {
             if (!quizState) return;
-            quizState.options.forEach((o, i) => {
-                if (o.id === currentItem.id) return;   // 正解の解説は下の「正解」欄に出る
-                const box = document.getElementById(`quiz-explain-${i}`);
-                if (!box) return;
+            const box = document.getElementById("quiz-review");
+            if (!box) return;
+            const marks = ["A", "B", "C", "D"];
+            const items = quizState.options.map((o, i) => {
+                const isCorrect = o.id === currentItem.id;
                 const picked = i === chosenIndex;
-                box.className = "quiz-explain" + (picked ? " picked" : "");
-                box.innerHTML = `
-                    <div class="qx-def">${picked ? '<span class="qx-picked">あなたの選択</span>' : ""}${escapeHtml(quizShortDef(o))}</div>
-                    <div class="qx-actions">
-                        ${o.summary ? `<button class="qx-btn" onclick="toggleQuizSummary(${i}, this)" aria-expanded="false">2行要約 ▼</button>` : ""}
-                        <button class="qx-btn" onclick="openTermModal(${o.id})">詳細を開く</button>
-                    </div>
-                    <div class="qx-summary" id="quiz-summary-${i}" hidden>${richText(o.summary || "", true)}</div>`;
-                box.hidden = false;
-            });
+                const cls = isCorrect ? "is-correct" : (picked ? "is-wrong" : "");
+                const badge = (isCorrect
+                    ? `<span class="qr-badge ok">${picked ? "◯ 正解（あなたの選択）" : "◯ 正解"}</span>`
+                    : (picked ? `<span class="qr-badge ng">✖ あなたの選択</span>` : ""))
+                    + (o.isDistractor ? `<span class="qr-badge dummy" title="出題されない、選択肢のためだけの用語です">選択肢専用</span>` : "");
+                return `
+                    <div class="qr-item ${cls}">
+                        <div class="qr-head"><span class="quiz-mark">${marks[i]}</span><span class="qr-term">${escapeHtml(o.term)}</span>${badge}</div>
+                        <div class="qr-def">${escapeHtml(quizShortDef(o))}</div>
+                        ${o.isDistractor && o.diff ? `<div class="qr-diff">👉 ${escapeHtml(o.diff)}</div>` : ""}
+                        <div class="qx-actions">
+                            ${o.summary ? `<button class="qx-btn" onclick="toggleQuizSummary(${i}, this)" aria-expanded="false">2行要約 ▼</button>` : ""}
+                            ${o.isDistractor ? "" : `<button class="qx-btn" onclick="openTermModal(${o.id})">詳細を開く</button>`}
+                        </div>
+                        <div class="qx-summary" id="quiz-summary-${i}" hidden>${richText(o.summary || "", true)}</div>
+                    </div>`;
+            }).join("");
+            box.innerHTML = `<div class="qr-title">📝 回答と解説</div>${items}`;
+            box.hidden = false;
         }
         function toggleQuizSummary(i, btn) {
             const el = document.getElementById(`quiz-summary-${i}`);
@@ -3473,8 +3629,13 @@
         function lookupTerms(word, book) {
             const q = normWord(word);
             const q2 = normWord(stripVendor(word)) || q;
-            const res = { exact: [], nameHits: [], textHits: [] };
+            const res = { exact: [], nameHits: [], textHits: [], dummies: [] };
             if (!q || !book) return res;
+            (book.distractors || []).forEach(t => {
+                const keys = termNameKeys(t);
+                const nameN = normWord(t.term);
+                if (keys.has(q) || keys.has(q2) || (q2.length >= 2 && nameN.includes(q2))) res.dummies.push(t);
+            });
             book.terms.forEach(t => {
                 const keys = termNameKeys(t);
                 if (keys.has(q) || keys.has(q2)) { res.exact.push(t); return; }
@@ -3512,8 +3673,14 @@
             if (res.exact.length) {
                 html += `<div class="lookup-status found">✅ 「${escapeHtml(word)}」はすでに登録されています</div>
                     <div class="lookup-chips">${res.exact.map(lookupChip).join("")}</div>`;
+            } else if (res.dummies.length) {
+                html += `<div class="lookup-status new">🧩 「${escapeHtml(word)}」は選択肢専用の用語として登録されています（出題はされません）</div>`;
             } else {
                 html += `<div class="lookup-status new">🆕 「${escapeHtml(word)}」は未登録です</div>`;
+            }
+            if (res.dummies.length) {
+                html += `<div class="lookup-sub">選択肢専用の用語（4択のハズレにだけ出る）</div>
+                    <div class="lookup-chips">${res.dummies.slice(0, 8).map(t => `<span class="lookup-dummy-chip" title="${escapeHtml(t.def30 || "")}" onclick="showToast(this.title)">🧩 ${escapeHtml(t.term)}</span>`).join("")}</div>`;
             }
             if (sim.length) {
                 html += `<div class="lookup-sub">名前や説明に「${escapeHtml(word)}」を含む用語（${sim.length}件）</div>
@@ -3525,6 +3692,9 @@
         // ---------- AI への依頼文 ----------
         function getNextLocalId(book) {
             return book.terms.reduce((m, t) => Math.max(m, Number(t.localId) || 0), 0) + 1;
+        }
+        function getNextDistractorId(book) {
+            return (book.distractors || []).reduce((m, t) => Math.max(m, Number(t.localId) || 0), 0) + 1;
         }
         function buildAiRequest(word, book, res, withRules) {
             const info = getBookAiInfo(book);
@@ -3539,8 +3709,10 @@
                 `・完全一致・同義語：${res.exact.length ? res.exact.map(fmt).join("、") : "なし（未登録）"}`,
                 `・名前や説明に「${word}」を含む用語：${sim.length ? "" : "なし"}`,
                 ...sim.map(t => `　- ${fmt(t)}`),
+                `・選択肢専用の用語（出題しない・4択のハズレ専用）：${(res.dummies || []).length ? res.dummies.map(t => `${t.term}（選択肢専用 No.${t.localId}）`).join("、") : "該当なし"}／登録数 ${(book.distractors || []).length}語・次の番号：${getNextDistractorId(book)}`,
                 "※事前報告はこの結果をもとに行ってください（用語データファイルの検索は不要です）。",
                 "※「アプリに追加お願い」のときは、id に上の「次に追加するID」を使い、related は上に挙がった用語などのIDから選んでください。",
+                "※「選択肢専用で追加お願い」のときは、id に上の「選択肢専用の次の番号」を使ってください。",
             ];
             const request = lines.join("\n");
             const rules = promptTextCache[book.key];
@@ -3617,6 +3789,9 @@
         function copyAddCommand() {
             copyText("アプリに追加お願い").then(ok => showToast(ok ? "📋「アプリに追加お願い」をコピーしました" : "コピーできませんでした"));
         }
+        function copyDistractorCommand() {
+            copyText("選択肢専用で追加お願い").then(ok => showToast(ok ? "📋「選択肢専用で追加お願い」をコピーしました" : "コピーできませんでした"));
+        }
         function openAiApp() {
             const book = getCurrentBook();
             const project = book ? String((aiSettings.projectUrls || {})[book.key] || "").trim() : "";
@@ -3677,27 +3852,34 @@
                 box.innerHTML = `<div class="lookup-status warn">❌ 読み取れませんでした（${escapeHtml(e.message)}）。AI の出力のコード部分を、そのまま全部貼り付けてください。</div>`;
                 return;
             }
-            // 1回目：ID を決める
+            // 1回目：ID を決める（本用語と選択肢専用は別の番号）
             const usedIds = new Set(book.terms.map(t => t.localId));
+            const usedDIds = new Set((book.distractors || []).map(t => t.localId));
             let next = getNextLocalId(book);
+            let nextD = getNextDistractorId(book);
             const drafts = items.map(obj => {
-                const d = { term: {}, warns: [], errors: [], dup: false };
+                const d = { term: {}, warns: [], errors: [], dup: false, isD: false };
                 if (!obj || typeof obj !== "object" || Array.isArray(obj)) { d.errors.push("用語データの形になっていません"); return d; }
+                d.isD = String(obj.kind || "").toLowerCase() === "distractor";
+                const used = d.isD ? usedDIds : usedIds;
                 const id = Number(obj.id);
-                if (Number.isInteger(id) && id > 0 && !usedIds.has(id)) {
+                if (Number.isInteger(id) && id > 0 && !used.has(id)) {
                     d.term.id = id;
                 } else {
-                    while (usedIds.has(next)) next++;
-                    d.term.id = next;
-                    d.warns.push(obj.id == null ? `IDがないため ${next} にしました` : `ID ${obj.id} は使われているため ${next} にしました`);
+                    let n = d.isD ? nextD : next;
+                    while (used.has(n)) n++;
+                    d.term.id = n;
+                    if (d.isD) nextD = n; else next = n;
+                    d.warns.push(obj.id == null ? `番号がないため ${n} にしました` : `番号 ${obj.id} は使われているため ${n} にしました`);
                 }
-                usedIds.add(d.term.id);
+                used.add(d.term.id);
                 d.obj = obj;
                 return d;
             });
             // 2回目：中身を確認
             drafts.forEach(d => {
                 if (!d.obj) return;
+                if (d.isD) { checkImportedDistractor(d, book, usedIds); return; }
                 const obj = d.obj, t = d.term;
                 TERM_FIELDS.forEach(f => { t[f] = obj[f] == null ? "" : String(obj[f]).trim(); });
                 if (!t.term) d.errors.push("用語名（term）がありません");
@@ -3733,12 +3915,13 @@
             });
             importDraft = drafts;
             const okCount = drafts.filter(d => !d.errors.length).length;
+            const kindTag = d => d.isD ? `<span class="import-kind">🧩 選択肢専用</span>` : "";
             box.innerHTML = drafts.map((d, i) => `
                 <label class="import-item ${d.errors.length ? "has-error" : ""}">
                     <input type="checkbox" id="imp-chk-${i}" ${d.errors.length ? "disabled" : (d.dup ? "" : "checked")}>
                     <div class="import-item-body">
-                        <div class="import-item-title">${escapeHtml(d.term.term || "（名前なし）")}</div>
-                        <div class="import-item-meta">ID:${d.term.id}${d.term.unit ? "・" + escapeHtml(d.term.unit) : ""}${d.term.related && d.term.related.length ? "・関連 " + d.term.related.join(", ") : ""}</div>
+                        <div class="import-item-title">${escapeHtml(d.term.term || "（名前なし）")}${kindTag(d)}</div>
+                        <div class="import-item-meta">${d.isD ? "No." : "ID:"}${d.term.id}${d.term.unit ? "・" + escapeHtml(d.term.unit) : ""}${d.term.related && d.term.related.length ? "・関連 " + d.term.related.join(", ") : ""}</div>
                         ${d.errors.map(e => `<div class="import-msg error">❌ ${escapeHtml(e)}</div>`).join("")}
                         ${d.warns.map(w => `<div class="import-msg">⚠️ ${escapeHtml(w)}</div>`).join("")}
                     </div>
@@ -3746,18 +3929,61 @@
                 <button class="btn btn-next lookup-wide-btn" onclick="confirmImport()">✅ チェックした用語を「${escapeHtml(book.name)}」に追加</button>` : "");
         }
 
+        // 選択肢専用の用語の中身を確認（出題しないので、伏せ字のチェックは不要）
+        function checkImportedDistractor(d, book, termIds) {
+            const obj = d.obj, t = d.term;
+            ["term", "unit", "summary", "def30", "diff"].forEach(f => { t[f] = obj[f] == null ? "" : String(obj[f]).trim(); });
+            t.kind = "distractor";
+            if (!t.term) d.errors.push("用語名（term）がありません");
+            if (!t.def30 && !t.summary) d.errors.push("30字定義（def30）か2行要約（summary）が必要です");
+            if (!t.diff) d.warns.push("見分けのポイント（diff）が空です");
+            if (!t.unit) { t.unit = UNCATEGORIZED_UNIT; d.warns.push("単元がないため「未分類」にしました"); }
+            else if (!book.unitOrder.includes(t.unit)) d.warns.push(`単元「${t.unit}」は今の単元一覧にない名前です`);
+            if (t.term) {
+                const asTerm = book.terms.find(x => normWord(x.term) === normWord(t.term));
+                if (asTerm) { d.dup = true; d.warns.push(`本用語としてすでに登録されています（ID:${asTerm.localId}）`); }
+                const asD = (book.distractors || []).find(x => normWord(x.term) === normWord(t.term));
+                if (asD) { d.dup = true; d.warns.push(`選択肢専用としてすでに登録されています（No.${asD.localId}）`); }
+            }
+            const rel = Array.isArray(obj.related) ? obj.related : [];
+            t.related = [];
+            const bad = [];
+            rel.forEach(r => {
+                const n = Number(r);
+                if (Number.isInteger(n) && termIds.has(n)) { if (!t.related.includes(n)) t.related.push(n); }
+                else bad.push(r);
+            });
+            if (bad.length) d.warns.push(`関連用語のID（${bad.join(", ")}）が見つからないため外しました`);
+            if (!t.related.length) d.warns.push("関連用語（related）がないと、4択に出にくくなります");
+            if (t.related.length > 4) { t.related = t.related.slice(0, 4); d.warns.push("関連用語は先頭の4つだけにしました"); }
+            const def = t.def30.replace(/（\d+文字）\s*$/, "").trim();
+            if (def) t.def30 = `${def}（${[...def.replace(/。$/, "")].length}文字）`;
+        }
+
         function confirmImport() {
             const book = getCurrentBook();
             if (!book) return;
-            const chosen = importDraft.filter((d, i) => {
+            const chosenDrafts = importDraft.filter((d, i) => {
                 const chk = document.getElementById(`imp-chk-${i}`);
                 return !d.errors.length && chk && chk.checked;
-            }).map(d => d.term);
-            if (!chosen.length) { showToast("追加する用語にチェックを入れてください"); return; }
-            const store = loadCustomTerms();
-            store[book.key] = (store[book.key] || []).concat(chosen);
-            if (!saveCustomTerms(store)) { alert("❌ この端末に保存できませんでした（空き容量やプライベートモードをご確認ください）"); return; }
-            try { sessionStorage.setItem(FLASH_KEY, JSON.stringify({ tab: "lookup", msg: `✅ ${chosen.length}語を追加しました` })); } catch (e) {}
+            });
+            if (!chosenDrafts.length) { showToast("追加する用語にチェックを入れてください"); return; }
+            const terms = chosenDrafts.filter(d => !d.isD).map(d => d.term);
+            const dummies = chosenDrafts.filter(d => d.isD).map(d => d.term);
+            let ok = true;
+            if (terms.length) {
+                const store = loadCustomTerms();
+                store[book.key] = (store[book.key] || []).concat(terms);
+                ok = saveCustomTerms(store) && ok;
+            }
+            if (dummies.length) {
+                const store = loadCustomDistractors();
+                store[book.key] = (store[book.key] || []).concat(dummies);
+                ok = saveCustomDistractors(store) && ok;
+            }
+            if (!ok) { alert("❌ この端末に保存できませんでした（空き容量やプライベートモードをご確認ください）"); return; }
+            const parts = [terms.length ? `${terms.length}語` : "", dummies.length ? `選択肢専用${dummies.length}語` : ""].filter(Boolean).join("と");
+            try { sessionStorage.setItem(FLASH_KEY, JSON.stringify({ tab: "lookup", msg: `✅ ${parts}を追加しました` })); } catch (e) {}
             location.reload();
         }
 
@@ -3768,9 +3994,10 @@
             const count = document.getElementById("custom-terms-count");
             if (!box || !book) return;
             const list = book.terms.filter(t => t._custom).sort((a, b) => a.localId - b.localId);
-            if (count) count.textContent = `${list.length}語`;
-            if (list.length) prefetchBookFile(book.key);
-            if (!list.length) {
+            const dlist = (book.distractors || []).filter(t => t._custom).sort((a, b) => a.localId - b.localId);
+            if (count) count.textContent = dlist.length ? `${list.length}語＋選択肢専用${dlist.length}語` : `${list.length}語`;
+            if (list.length || dlist.length) prefetchBookFile(book.key);
+            if (!list.length && !dlist.length) {
                 box.innerHTML = `<div class="setting-desc">まだありません。AI の出力を取り込むと、ここに並びます。</div>`;
                 return;
             }
@@ -3778,9 +4005,24 @@
                 <div class="custom-term-row">
                     <button class="custom-term-name" onclick="openTermModal(${t.id})">${escapeHtml(t.term)}<small>ID:${t.localId}・${escapeHtml(t.unit)}</small></button>
                     <button class="custom-term-del" onclick="deleteCustomTerm('${escapeHtml(book.key)}', ${t.localId})" aria-label="削除">🗑</button>
+                </div>`).join("") + dlist.map(t => `
+                <div class="custom-term-row">
+                    <button class="custom-term-name" onclick="showToast(this.dataset.def)" data-def="${escapeHtml(t.def30 || "")}">🧩 ${escapeHtml(t.term)}<small>選択肢専用 No.${t.localId}・${escapeHtml(t.unit)}</small></button>
+                    <button class="custom-term-del" onclick="deleteCustomDistractor('${escapeHtml(book.key)}', ${t.localId})" aria-label="削除">🗑</button>
                 </div>`).join("") + `
                 <button class="btn lookup-sub-btn lookup-wide-btn" onclick="exportTermsFile()">📄 用語ファイル（${escapeHtml(book.name)}）を書き出す</button>
                 <div class="setting-desc" style="margin-top:6px;">書き出したファイルで、置いている terms ファイルを差し替えると、ほかの端末でも使えるようになります（差し替え後は、この端末側の重複分は自動で整理されます）。</div>`;
+        }
+        function deleteCustomDistractor(bookKey, localId) {
+            const store = loadCustomDistractors();
+            const list = store[bookKey] || [];
+            const t = list.find(x => x.id === localId);
+            if (!t) return;
+            if (!confirm(`選択肢専用の「${t.term}」をこの端末から削除しますか？`)) return;
+            store[bookKey] = list.filter(x => x.id !== localId);
+            saveCustomDistractors(store);
+            try { sessionStorage.setItem(FLASH_KEY, JSON.stringify({ tab: "lookup", msg: "🗑 削除しました" })); } catch (e) {}
+            location.reload();
         }
         function deleteCustomTerm(bookKey, localId) {
             const store = loadCustomTerms();
@@ -3820,28 +4062,62 @@
             }
             return null;
         }
+        function formatDistractorBlock(t, eol) {
+            const keys = ["kind", "id", "term", "unit", "summary", "def30", "diff", "related"];
+            const lines = keys.map(k => k === "related"
+                ? `      "related": [${(t.related || []).join(", ")}]`
+                : `      ${JSON.stringify(k)}: ${JSON.stringify(k === "id" ? Number(t.id) : (k === "kind" ? "distractor" : String(t[k] == null ? "" : t[k])))}`);
+            return `  {${eol}${lines.join("," + eol)}${eol}  },`;
+        }
         async function exportTermsFile() {
             const book = getCurrentBook();
             if (!book) return;
             const list = (loadCustomTerms()[book.key] || []).slice().sort((a, b) => a.id - b.id);
-            if (!list.length) { showToast("この端末で追加した用語はありません"); return; }
+            const dlist = (loadCustomDistractors()[book.key] || []).slice().sort((a, b) => a.id - b.id);
+            if (!list.length && !dlist.length) { showToast("この端末で追加した用語はありません"); return; }
             const file = bookFileCache[book.key] || await findBookFile(book.key);
             let out = "", name = file ? file.name : `terms-${book.key}.js`;
             if (file) {
-                const m = file.text.match(/(\r?\n)[ \t]*\][ \t]*\r?\n[ \t]*\}\);?\s*$/);
-                if (m) {
-                    const eol = m[1];
-                    let head = file.text.slice(0, m.index).replace(/\s+$/, "");
-                    if (head.endsWith("}")) head += ",";
-                    out = head + eol + list.map(t => formatTermBlock(t, eol)).join(eol) + file.text.slice(m.index);
+                let text = file.text;
+                const eol = /\r\n/.test(text) ? "\r\n" : "\n";
+                // ① 本用語：terms 配列の終わり（「]」＋「});」）の直前に足す
+                if (list.length) {
+                    const re = /(\r?\n)[ \t]*\][ \t]*\r?\n[ \t]*\}\);/g;
+                    let m, last = null;
+                    while ((m = re.exec(text)) !== null) last = m;
+                    if (!last) text = "";
+                    else {
+                        let head = text.slice(0, last.index).replace(/\s+$/, "");
+                        if (head.endsWith("}")) head += ",";
+                        text = head + eol + list.map(t => formatTermBlock(t, eol)).join(eol) + text.slice(last.index);
+                    }
                 }
+                // ② 選択肢専用：TERM_DISTRACTORS["key"] = [ … ]; の終わりに足す（なければ末尾に新しく作る）
+                if (text && dlist.length) {
+                    const blocks = dlist.map(t => formatDistractorBlock(t, eol)).join(eol);
+                    const key = book.key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                    const startRe = new RegExp(`\\[["']${key}["']\\]\\s*=\\s*\\[`);
+                    const sm = startRe.exec(text);
+                    const closeIdx = sm ? text.indexOf(`${eol}];`, sm.index) : -1;
+                    if (sm && closeIdx >= 0) {
+                        let head = text.slice(0, closeIdx).replace(/\s+$/, "");
+                        if (head.endsWith("}")) head += ",";
+                        text = head + eol + blocks + text.slice(closeIdx);
+                    } else {
+                        text = text.replace(/\s+$/, "") + eol + eol
+                            + `// 🧩 選択肢専用の用語（4択のハズレの選択肢としてだけ使う）${eol}`
+                            + `(window.TERM_DISTRACTORS = window.TERM_DISTRACTORS || {})[${JSON.stringify(book.key)}] = [${eol}${blocks}${eol}];${eol}`;
+                    }
+                }
+                out = text;
             }
             if (!out) {
                 alert("❌ 元の用語ファイルを読み込めなかったため、書き出せませんでした。オンラインの状態でもう一度お試しください。");
                 return;
             }
             const result = await saveTextFile(name, out, "text/javascript");
-            if (result === "shared" || result === "downloaded") showToast(`📄 ${name} を書き出しました（${list.length}語を追加済み）`);
+            const what = [list.length ? `${list.length}語` : "", dlist.length ? `選択肢専用${dlist.length}語` : ""].filter(Boolean).join("と");
+            if (result === "shared" || result === "downloaded") showToast(`📄 ${name} を書き出しました（${what}を追加済み）`);
             else if (result === "failed") alert("❌ 書き出せませんでした。");
         }
 
@@ -3949,6 +4225,7 @@
                 updateVolumeDisplay(speechVolume);
             }
 
+            restoreSavedFormat();
             checkStreakAndQuotaDate();
             updateStarBadge();
             updateProgress();
@@ -4046,7 +4323,7 @@
             const quotaText = document.getElementById("today-quota-text");
             if (quotaText) {
                 if (todayCount >= dailyTargetQuota) {
-                    quotaText.innerText = `${todayCount}語🎉達成`;
+                    quotaText.innerText = `${todayCount}語🎉`;
                 } else {
                     quotaText.innerText = `${todayCount}/${dailyTargetQuota}語`;
                 }
@@ -4057,6 +4334,7 @@
                 if (stat) stat.classList.toggle("reward-pending", pending);
                 if (pending) quotaText.innerText += "🎲";
             }
+            fitStatsRow();
         }
 
         function updateDailyQuotaSetting() {
@@ -4346,7 +4624,7 @@ function generateSmartClozeText(item, targetType) {
         //   例："アベイラビリティゾーン (Availability Zone / AZ)" → アベイラビリティゾーン, Availability Zone, AZ
         // 追加で伏せたい言葉がある用語は、データに "mask": ["別名1", "別名2"] を書くと対象に加わる。
         const MASK_IGNORE_WORDS = ["の違い", "種類と役割", "2つ意味がある"];
-        const KATAKANA_RE = /[\u30A0-\u30FF]/;
+        const KATAKANA_RE = /[\u30A1-\u30FA\u30FC-\u30FF]/;   // カタカナと長音「ー」（区切りの「・」は含めない）
         const ALNUM_RE = /[A-Za-z0-9]/;
 
         function getMaskTokens(item) {
@@ -4706,7 +4984,16 @@ function generateSmartClozeText(item, targetType) {
         }
 
         // 出題形式の変更：問題（用語）はそのままで、表示だけ切り替える
+        // 出題形式は端末に覚えておき、次にアプリを開いたときも同じ形式で始める
+        const FORMAT_KEY = "AP_STUDY_FORMAT";
+        function restoreSavedFormat() {
+            const sel = document.getElementById("format-select");
+            let saved = "";
+            try { saved = localStorage.getItem(FORMAT_KEY) || ""; } catch (e) {}
+            if (sel && saved && [...sel.options].some(o => o.value === saved)) sel.value = saved;
+        }
         function onFormatChange() {
+            try { localStorage.setItem(FORMAT_KEY, document.getElementById("format-select").value); } catch (e) {}
             if (!currentItem) { nextCard(false); return; }
             stopContinuousReading();
             stopCardSpeech();
@@ -4892,10 +5179,12 @@ function generateSmartClozeText(item, targetType) {
                 ansMainText.innerHTML = `<div class="masked-question">${richText(currentItem.summary, true)}</div>`;
                 ansTitle.innerText = "💡 正解（2行要約メモ）& 詳細解説";
                 ansMask.innerText = "🙈 タップ / クリックで全項目の正解・詳細解説を表示します";
-            } else if (format === "quiz_summary" || format === "quiz_def30") {
-                qLabel.innerText = format === "quiz_def30" ? "🎯 この30字定義が表す用語はどれ？" : "🎯 この2行要約が表す用語はどれ？";
+            } else if (format === "quiz_summary" || format === "quiz_summary1" || format === "quiz_def30") {
+                qLabel.innerText = format === "quiz_def30" ? "🎯 この30字定義が表す用語はどれ？"
+                    : (format === "quiz_summary1" ? "🎯 この説明（要約の1行）が表す用語はどれ？" : "🎯 この2行要約が表す用語はどれ？");
                 renderQuiz(format);
-                ansMainText.innerHTML = escapeHtml(currentItem.term);
+                ansMainText.innerHTML = escapeHtml(currentItem.term)
+                    + (format === "quiz_summary1" ? `<div class="ans-sub-summary">${richText(currentItem.summary, true)}</div>` : "");
                 ansTitle.innerText = "💡 正解（用語）& 詳細解説";
                 ansMask.innerText = "👆 選択肢を選ぶと、正解と詳細解説が表示されます";
             } else if (format === "term_details_blank") {
@@ -4987,13 +5276,13 @@ function generateSmartClozeText(item, targetType) {
             const detailsContainer = document.getElementById("details-container");
             if (!detailsContainer) return;
 
-            // 表示順：語源 → 例え → 詳細 → キーワード → 試験 → 30字定義 →（確認用の項目）
+            // 表示順：試験 → 語源 → 例え → 詳細 → キーワード → 30字定義 →（確認用の項目）
             const allDetailItems = [
+                { key: "exam", title: "🎯 試験での頻出・関連箇所", text: item.exam },
                 { key: "etymology", title: "🔤 英語の翻訳・語源からの理解", text: item.etymology },
                 { key: "analogy", title: "🐟 例を用いたわかりやすい解釈", text: item.analogy },
                 { key: "details", title: "📖 詳細な役割", text: item.details },
                 { key: "keywords", title: "🔍 逆引きキーワード (午前対策)", text: item.keywords },
-                { key: "exam", title: "🎯 試験での頻出・関連箇所", text: item.exam },
                 { key: "def30", title: "📝 30字定義 (午後対策)", text: item.def30 },
                 { key: "summary", title: "📌 2行要約メモ", text: item.summary }
             ];
@@ -5051,7 +5340,7 @@ function generateSmartClozeText(item, targetType) {
         // 単元タグの表示切り替え
         // 「要約／詳細説明／キーワード ➔ 用語」の出題では、単元名（例：〜（VPC・Route 53…））が
         // ヒントになってしまうため、正解を表示するまで隠す
-        const TERM_ANSWER_FORMATS = ["summary_term", "details_term", "keywords_term", "quiz_summary", "quiz_def30"];
+        const TERM_ANSWER_FORMATS = ["summary_term", "details_term", "keywords_term", "quiz_summary", "quiz_summary1", "quiz_def30"];
         function updateQuestionUnitTag() {
             const qUnit = document.getElementById("question-unit");
             if (!qUnit) return;
@@ -5226,13 +5515,13 @@ function openTermModal(id, fromRelated = false, isBack = false) {
     }
 
     const modalBody = document.getElementById("modal-body-content");
-    // 表示順：語源 → 例え → 詳細 → 2行要約 → 試験 → 30字定義 → キーワード
+    // 表示順：試験 → 語源 → 例え → 詳細 → 2行要約 → 30字定義 → キーワード
     const modalSections = [
+        ["🎯 試験での頻出・関連箇所", item.exam],
         ["🔤 英語の翻訳・語源からの理解", item.etymology],
         ["🐟 例を用いたわかりやすい解釈", item.analogy],
         ["📖 詳細な役割", item.details],
         ["📌 2行要約メモ", item.summary, true],
-        ["🎯 試験での頻出・関連箇所", item.exam],
         ["📝 30字定義", item.def30],
         ["🔍 逆引きキーワード", item.keywords],
     ];
@@ -5250,6 +5539,86 @@ function openTermModal(id, fromRelated = false, isBack = false) {
     const content = document.querySelector("#term-modal-overlay .modal-content");
     if (content) content.scrollTop = 0;
 }
+
+        // ===== 下から出るシート：一番上までスクロールした状態で下へ引っぱると閉じる =====
+        //   ・本文の途中から上へ戻ってきた勢いでは閉じない（指を置いた時点で一番上のときだけ）
+        //   ・少しだけ引っぱって離したときは元の位置に戻る
+        const SHEET_CLOSERS = {
+            "term-modal-overlay": () => closeTermModal(),
+            "unit-modal-overlay": () => closeUnitProgress(),
+            "teaser-modal-overlay": () => closeTeaser(),
+            "reward-modal-overlay": () => closeReward(),
+            "pomo-modal-overlay": () => closePomoPanel(),
+        };
+        function initSheetSwipe() {
+            const sheetMode = window.matchMedia("(max-width: 768px)");
+            Object.keys(SHEET_CLOSERS).forEach(overlayId => {
+                const overlay = document.getElementById(overlayId);
+                const sheet = overlay && overlay.querySelector(".modal-content");
+                if (!sheet) return;
+                let startX = 0, startY = 0, lastY = 0, lastT = 0, speed = 0, atTop = false, dragging = false, decided = false;
+                const reset = () => {
+                    sheet.style.transition = "";
+                    sheet.style.transform = "";
+                    overlay.style.backgroundColor = "";
+                };
+                sheet.addEventListener("touchstart", e => {
+                    if (!sheetMode.matches || e.touches.length !== 1) { atTop = false; return; }
+                    const t = e.touches[0];
+                    startX = t.clientX; startY = lastY = t.clientY; lastT = e.timeStamp; speed = 0;
+                    atTop = sheet.scrollTop <= 0;
+                    dragging = false; decided = false;
+                }, { passive: true });
+                sheet.addEventListener("touchmove", e => {
+                    if (!atTop) return;
+                    const t = e.touches[0];
+                    const dx = t.clientX - startX, dy = t.clientY - startY;
+                    if (!decided) {
+                        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+                        decided = true;
+                        dragging = dy > 0 && Math.abs(dy) > Math.abs(dx) && sheet.scrollTop <= 0;   // 下向きのときだけ引っぱる
+                        if (!dragging) { atTop = false; return; }
+                        sheet.style.transition = "none";
+                    }
+                    if (!dragging) return;
+                    e.preventDefault();   // ページのスクロールやバウンドを止めて、シートだけを動かす
+                    const move = Math.max(0, dy);
+                    if (e.timeStamp > lastT) speed = (t.clientY - lastY) / (e.timeStamp - lastT);
+                    lastY = t.clientY; lastT = e.timeStamp;
+                    sheet.style.transform = `translateY(${move}px)`;
+                    const fade = Math.max(0, 1 - move / Math.max(sheet.offsetHeight, 1));
+                    overlay.style.backgroundColor = `rgba(0, 0, 0, ${(0.6 * fade).toFixed(3)})`;
+                }, { passive: false });
+                const end = () => {
+                    if (!dragging) { atTop = false; return; }
+                    dragging = false; atTop = false;
+                    const move = Math.max(0, lastY - startY);
+                    const shouldClose = move > Math.min(130, sheet.offsetHeight * 0.25) || (speed > 0.6 && move > 30);
+                    sheet.style.transition = "transform 0.2s ease-out, opacity 0.2s ease-out";
+                    if (!shouldClose) {
+                        sheet.style.transform = "translateY(0)";
+                        overlay.style.backgroundColor = "";
+                        setTimeout(reset, 220);
+                        return;
+                    }
+                    sheet.style.transform = "translateY(100%)";
+                    overlay.style.transition = "background-color 0.2s ease-out";
+                    overlay.style.backgroundColor = "rgba(0, 0, 0, 0)";
+                    setTimeout(() => {
+                        SHEET_CLOSERS[overlayId]();
+                        const stillOpen = overlay.style.display !== "none";   // 閉じられない状態（サイコロを振っている最中など）
+                        sheet.style.transition = "none";
+                        reset();
+                        overlay.style.transition = "";
+                        if (stillOpen) sheet.style.animation = "none";
+                        requestAnimationFrame(() => { sheet.style.transition = ""; sheet.style.animation = ""; });
+                    }, 200);
+                };
+                sheet.addEventListener("touchend", end);
+                sheet.addEventListener("touchcancel", end);
+            });
+        }
+        document.addEventListener("DOMContentLoaded", initSheetSwipe);
 
         function closeTermModal(event) {
             if (event) event.stopPropagation();
@@ -5443,6 +5812,7 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                 speechVolume: speechVolume,
                 srs: srsData,
                 customTerms: loadCustomTerms(),
+                customDistractors: loadCustomDistractors(),
                 aiSettings: aiSettings,
                 motivation: { settings: motivationSettings, adaptive: adaptiveData, reward: rewardData },
                 exportDate: new Date().toISOString()
@@ -5547,6 +5917,10 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                     let needReload = false;
                     if (imported.customTerms && typeof imported.customTerms === "object" && !Array.isArray(imported.customTerms)) {
                         saveCustomTerms(imported.customTerms);
+                        needReload = true;
+                    }
+                    if (imported.customDistractors && typeof imported.customDistractors === "object" && !Array.isArray(imported.customDistractors)) {
+                        saveCustomDistractors(imported.customDistractors);
                         needReload = true;
                     }
                     if (imported.motivation && typeof imported.motivation === "object") {
