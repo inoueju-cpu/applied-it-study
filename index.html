@@ -248,6 +248,23 @@
             gap: 8px;
             margin-bottom: 15px;
         }
+        /* パソコンなど広い画面：「次の問題へ」の行を上に固定して、スクロールしても押せるようにする */
+        @media (min-width: 769px) {
+            #tab-card .action-bar {
+                position: sticky;
+                top: var(--sticky-top, calc(var(--header-height) + var(--tabs-height, 0px)));
+                z-index: 990;
+                margin: 0 -8px 15px;
+                padding: 8px;
+                background: var(--bg-light);
+                border-bottom: 1px solid transparent;
+                transition: border-color 0.2s ease, box-shadow 0.2s ease;
+            }
+            #tab-card .action-bar.stuck {
+                border-bottom-color: var(--border-color);
+                box-shadow: 0 6px 10px -8px rgba(0, 0, 0, 0.25);
+            }
+        }
 
         .btn {
             flex: 1;
@@ -4973,28 +4990,42 @@ function generateSmartClozeText(item, targetType) {
             });
         }
 
+        // ===== 出題中は「覚えた・あいまい・要復習」の今の状態を見せない =====
+        //   前回の状態がヒントにならないよう、答えを見る（4択に答える）までは3つとも未設定の見た目にする。
+        //   出題中に押したボタンは「設定する」だけ（すでに設定済みでも外さない）にして、そのボタンだけ状態を表示する。
+        const statusPeek = { master: false, fuzzy: false, star: false };
+        function resetStatusPeek() { statusPeek.master = statusPeek.fuzzy = statusPeek.star = false; }
+        function isStatusShown(kind) {
+            return isAnswerVisible || !!(quizState && quizState.answered) || statusPeek[kind];
+        }
+        function refreshStatusButtons() {
+            updateStarButtonState();
+            updateMasterButtonState();
+            updateFuzzyButtonState();
+        }
+        function pressStatus(kind, has, toggle) {
+            if (!currentItem) return;
+            const id = currentItem.id;
+            if (isStatusShown(kind)) { toggle(id); return; }
+            statusPeek[kind] = true;
+            if (!has(id)) toggle(id); else refreshStatusButtons();
+        }
         function toggleCurrentStar() {
-            if (currentItem) {
-                toggleStar(currentItem.id);
-            }
+            pressStatus("star", id => starredIds.has(id), toggleStar);
         }
 
         function toggleCurrentMaster() {
-            if (currentItem) {
-                toggleMaster(currentItem.id);
-            }
+            pressStatus("master", id => masteredIds.has(id), toggleMaster);
         }
 
         function toggleCurrentFuzzy() {
-            if (currentItem) {
-                toggleFuzzy(currentItem.id);
-            }
+            pressStatus("fuzzy", id => fuzzyIds.has(id), toggleFuzzy);
         }
 
         function updateStarButtonState() {
             const btn = document.getElementById("star-toggle-btn");
             if (!btn) return;
-            if (currentItem && starredIds.has(currentItem.id)) {
+            if (currentItem && starredIds.has(currentItem.id) && isStatusShown("star")) {
                 btn.classList.add("starred");
                 btn.innerHTML = '<span class="bi">★</span><span class="bl">要復習</span>';
             } else {
@@ -5006,7 +5037,7 @@ function generateSmartClozeText(item, targetType) {
         function updateMasterButtonState() {
             const btn = document.getElementById("master-toggle-btn");
             if (!btn) return;
-            if (currentItem && masteredIds.has(currentItem.id)) {
+            if (currentItem && masteredIds.has(currentItem.id) && isStatusShown("master")) {
                 btn.classList.add("mastered");
                 btn.innerHTML = '<span class="bi">✅</span><span class="bl">覚えた<small> (習得済)</small></span>';
             } else {
@@ -5018,7 +5049,7 @@ function generateSmartClozeText(item, targetType) {
         function updateFuzzyButtonState() {
             const btn = document.getElementById("fuzzy-toggle-btn");
             if (!btn) return;
-            if (currentItem && fuzzyIds.has(currentItem.id)) {
+            if (currentItem && fuzzyIds.has(currentItem.id) && isStatusShown("fuzzy")) {
                 btn.classList.add("fuzzied");
                 btn.innerHTML = '<span class="bi">🤔</span><span class="bl">あいまい<small> (設定済)</small></span>';
             } else {
@@ -5185,6 +5216,7 @@ function generateSmartClozeText(item, targetType) {
         // 今の問題（currentItem）を、選択中の出題形式で表示する
         function renderCurrentCard() {
             if (!currentItem) return;
+            resetStatusPeek();
             const format = document.getElementById("format-select").value;
             const qLabel = document.getElementById("question-label");
             const qText = document.getElementById("question-text");
@@ -5408,6 +5440,8 @@ function generateSmartClozeText(item, targetType) {
             });
             document.querySelectorAll("#question-text .term-expansion").forEach(el => el.classList.add("shown"));
             updateQuestionUnitTag();
+            statusPeek.master = statusPeek.fuzzy = statusPeek.star = true;   // 答えを見たら、この問題の間は状態を表示し続ける
+            refreshStatusButtons();
 
             if (isAutoSpeechEnabled) {
                 playCurrentCardSpeech();
@@ -5663,6 +5697,25 @@ function openTermModal(id, fromRelated = false, isBack = false) {
             });
         }
         document.addEventListener("DOMContentLoaded", initSheetSwipe);
+
+        // ===== 広い画面：上に固定した「次の問題へ」の行の位置（ヘッダー・タブ・時間制のバーの下）=====
+        function updateStickyActionBar() {
+            const bar = document.querySelector("#tab-card .action-bar");
+            if (!bar || !window.matchMedia("(min-width: 769px)").matches) return;
+            let top = 0;
+            document.querySelectorAll("header, .nav-tabs, .pomo-bar").forEach(el => {
+                const cs = getComputedStyle(el);
+                if (cs.display === "none" || el.offsetHeight === 0) return;
+                if (cs.position !== "sticky" && cs.position !== "fixed") return;
+                const t = parseFloat(cs.top);
+                if (!isFinite(t) || t > 200) return;   // 下に固定されたものは除く
+                top = Math.max(top, t + el.offsetHeight);
+            });
+            document.documentElement.style.setProperty("--sticky-top", `${top}px`);
+            bar.classList.toggle("stuck", Math.abs(bar.getBoundingClientRect().top - top) < 2 && window.scrollY > 0);
+        }
+        ["scroll", "resize"].forEach(ev => window.addEventListener(ev, updateStickyActionBar, { passive: true }));
+        document.addEventListener("DOMContentLoaded", () => { updateStickyActionBar(); setInterval(updateStickyActionBar, 1500); });
 
         function closeTermModal(event) {
             if (event) event.stopPropagation();
