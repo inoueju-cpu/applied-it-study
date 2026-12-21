@@ -1768,7 +1768,15 @@
 
         /* 🧩 選択肢専用の用語 */
         .qr-badge.dummy { color: var(--text-muted); border-style: dashed; }
-        .qr-diff { font-size: 0.76rem; line-height: 1.6; margin-top: 6px; color: var(--text-muted); }
+        .qr-diff { margin-top: 8px; padding: 8px 10px; border-radius: var(--r-md, 10px); background: var(--bg-light); font-size: 0.78rem; line-height: 1.6; }
+        .qr-diff-plain { color: var(--text-muted); }
+        .qr-diff-title { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; }
+        .qr-diff-row { display: flex; flex-direction: column; padding: 4px 0; }
+        .qr-diff-row + .qr-diff-row { border-top: 1px dashed var(--border-color); }
+        .qr-diff-name { font-weight: 700; font-size: 0.8rem; }
+        .qr-diff-row.ok .qr-diff-name { color: var(--master-green); }
+        .qr-diff-row.ng .qr-diff-name { color: var(--text-main); }
+        .qr-diff-cond { color: var(--text-main); }
         .lookup-dummy-chip {
             display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px dashed var(--border-color);
             border-radius: 999px; font-size: 0.76rem; font-weight: 600; color: var(--text-main); background: var(--bg-light); cursor: pointer;
@@ -3441,6 +3449,42 @@
             return first.replace(/[「」]/g, "");
         }
         // 答えたあと、4つの選択肢の下に「回答と解説」を A〜D の順でまとめて出す
+        // ===== 👉 正解との見分け方（用語データの TERM_PAIR_DIFFS：2つの用語の組 → 1行） =====
+        function pairDiffKey(t) { return t.isDistractor ? `d${t.localId}` : String(t.localId); }
+        function getPairDiff(a, b) {
+            if (!a || !b || a.bookKey !== b.bookKey) return "";
+            const table = (window.TERM_PAIR_DIFFS || {})[a.bookKey];
+            if (!table) return "";
+            const order = t => (t.isDistractor ? 1e6 : 0) + Number(t.localId);
+            const [x, y] = order(a) <= order(b) ? [a, b] : [b, a];
+            return table[`${pairDiffKey(x)}|${pairDiffKey(y)}`] || "";
+        }
+        // 「手がかり ➔ 用語 ／ 手がかり ➔ 用語」を、正解の側を先にして2行で見せる
+        function pairDiffHtml(correctItem, option) {
+            const text = getPairDiff(correctItem, option);
+            if (!text) return "";
+            const norm = s => String(s || "").normalize("NFKC").toLowerCase().replace(/\s/g, "");
+            const isCorrectSide = name => {
+                const n = norm(name);
+                return getMaskTokens(correctItem).some(tok => { const w = norm(tok.word); return w.length >= 2 && (n.includes(w) || w.includes(n)); });
+            };
+            let rows = text.split("／").map(part => {
+                const i = part.lastIndexOf("➔");
+                return i < 0 ? { cond: part.trim(), name: "" } : { cond: part.slice(0, i).trim(), name: part.slice(i + 1).trim() };
+            });
+            if (rows.length === 2) {
+                const c0 = isCorrectSide(rows[0].name), c1 = isCorrectSide(rows[1].name);
+                if (c1 && !c0) rows = [rows[1], rows[0]];
+                rows[0].ok = (c0 || c1);
+            }
+            return `<div class="qr-diff">
+                <div class="qr-diff-title">👉 正解との見分け方</div>
+                ${rows.map((r, i) => `<div class="qr-diff-row ${i === 0 && r.ok ? "ok" : "ng"}">
+                    <span class="qr-diff-name">${i === 0 && r.ok ? "◯" : "✖"} ${escapeHtml(r.name)}</span>
+                    <span class="qr-diff-cond">${escapeHtml(r.cond)}</span>
+                </div>`).join("")}
+            </div>`;
+        }
         function showQuizExplanations(chosenIndex) {
             if (!quizState) return;
             const box = document.getElementById("quiz-review");
@@ -3458,7 +3502,7 @@
                     <div class="qr-item ${cls}">
                         <div class="qr-head"><span class="quiz-mark">${marks[i]}</span><span class="qr-term">${escapeHtml(o.term)}</span>${badge}</div>
                         <div class="qr-def">${escapeHtml(quizShortDef(o))}</div>
-                        ${o.isDistractor && o.diff ? `<div class="qr-diff">👉 ${escapeHtml(o.diff)}</div>` : ""}
+                        ${isCorrect ? "" : (pairDiffHtml(currentItem, o) || (o.isDistractor && o.diff ? `<div class="qr-diff qr-diff-plain">👉 見分け方：${escapeHtml(o.diff)}</div>` : ""))}
                         <div class="qx-actions">
                             ${o.summary ? `<button class="qx-btn" onclick="toggleQuizSummary(${i}, this)" aria-expanded="false">2行要約 ▼</button>` : ""}
                             ${o.isDistractor ? "" : `<button class="qx-btn" onclick="openTermModal(${o.id})">詳細を開く</button>`}
