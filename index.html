@@ -1664,6 +1664,7 @@
         .reward-big.miss { color: var(--text-muted); }
         .reward-roll-btn, .reward-close-btn { width: 100%; min-height: 48px; margin-top: 6px; }
         .reward-stats { font-size: 0.72rem; color: var(--text-muted); margin-top: 10px; font-variant-numeric: tabular-nums; }
+        .stat-item.streak-pending { opacity: 0.55; }
         .stat-item.reward-pending { cursor: pointer; color: var(--master-green); font-weight: 700; animation: pendingPulse 1.6s ease-in-out infinite; }
         @keyframes pendingPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
@@ -2133,6 +2134,19 @@
                 <label class="ai-project-label" style="margin-top: 8px;">当たりのご褒美（自分で決める）
                     <input type="text" id="reward-text-input" class="ai-project-input" maxlength="40" placeholder="例：ちょっといいおやつ" onchange="saveMotivationSettings()">
                 </label>
+                <div class="setting-row" style="border-top: 1px solid var(--border-color); margin-top: 12px; padding-top: 12px;">
+                    <div>
+                        <b>🔔 連続記録が途切れそうな日に通知</b>
+                        <div class="setting-desc">今日まだ1語も進めていない日だけ、指定した時刻に知らせます（1日1回）。おすすめは 20:00：夕食後で、通知を見てから寝るまでに10分ほど取りやすい時間です</div>
+                    </div>
+                    <label class="switch"><input type="checkbox" id="remind-toggle" onchange="onReminderToggle()"><span class="slider"></span></label>
+                </div>
+                <label class="ai-project-label" style="margin-top: 8px;">通知する時刻
+                    <input type="time" id="remind-time-input" class="ai-project-input" value="20:00" step="300" onchange="onReminderTimeChange()">
+                </label>
+                <div id="remind-status" class="setting-desc" style="margin-top: 6px;"></div>
+                <button class="btn lookup-sub-btn" style="margin-top: 8px;" onclick="downloadReminderIcs()">📅 スマホのカレンダーに毎日の通知を登録（確実）</button>
+                <div class="setting-desc" style="margin-top: 6px;">Webアプリは、完全に閉じていると時刻ぴったりの通知を出せないことがあります（特に iPhone）。確実に知らせてほしい場合は、カレンダー登録も使ってください（カレンダーは学習した日も通知します）</div>
             </div>
 
             <div class="setting-section">
@@ -2394,7 +2408,7 @@
         function saveJson(key, value) {
             try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
         }
-        let motivationSettings = Object.assign({ adaptive: true, reward: true, rewardText: "ちょっといいおやつ" }, loadJson(MOTIVATION_KEY, {}));
+        let motivationSettings = Object.assign({ adaptive: true, reward: true, rewardText: "ちょっといいおやつ", remind: false, remindTime: "20:00" }, loadJson(MOTIVATION_KEY, {}));
 
         // ---------- ① 難しさの自動調整（正解率85%） ----------
         //   レベル1（やさしい）〜5（むずかしい）。標準は3（これまでと同じ出し方）。
@@ -2644,6 +2658,137 @@
             }, 75);
         }
 
+        // ---------- 🔔 連続記録のリマインダー ----------
+        //   今日まだ学習していない日に、設定した時刻に1回だけ知らせる。
+        //   ・アプリを開いている／裏にあるとき：タイマーで通知（画面を見ているときはアプリ内の表示）
+        //   ・時刻を過ぎてからアプリを開いたとき：アプリ内に表示
+        //   ・Android の Chrome などでホーム画面に追加している場合：バックグラウンドの定期チェック（届く時刻はブラウザ任せ）
+        //   ・確実に知らせたい場合：カレンダー（.ics）に毎日の予定として登録
+        let reminderTimer = null;
+        const REMIND_STATE_CACHE = "ap-study-state";
+        function reminderMinutes() {
+            const m = /^(\d{1,2}):(\d{2})$/.exec(motivationSettings.remindTime || "20:00");
+            return m ? Math.min(23, +m[1]) * 60 + Math.min(59, +m[2]) : 20 * 60;
+        }
+        function reminderMessage() {
+            if (streakDays > 0 && lastStudyDate === localDateStr(-1)) {
+                return { title: `🔥 連続${streakDays}日の記録が今日で途切れます`, body: `今日はまだ学習していません。1語進めれば ${streakDays + 1}日目につながります` };
+            }
+            return { title: "📖 今日の暗記カード、まだです", body: "1語だけでもOK。今日から連続記録を始めましょう" };
+        }
+        function maybeRemind() {
+            if (!motivationSettings.remind) return;
+            const today = localDateStr();
+            if (lastStudyDate === today || localStorage.getItem(REMINDED_KEY) === today) return;
+            const now = new Date();
+            if (now.getHours() * 60 + now.getMinutes() < reminderMinutes()) return;
+            localStorage.setItem(REMINDED_KEY, today);
+            syncReminderState();
+            const msg = reminderMessage();
+            if (document.visibilityState === "visible") {
+                showPomoAlert(msg.title, msg.body, true);
+                return;
+            }
+            if (!("Notification" in window) || Notification.permission !== "granted") return;
+            const opts = { body: msg.body, icon: "icon-192.png", badge: "icon-192.png", tag: "streak-reminder", renotify: true };
+            const fallback = () => { try { new Notification(msg.title, opts); } catch (e) {} };
+            if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+                navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification(msg.title, opts) : fallback()).catch(fallback);
+            } else fallback();
+        }
+        function scheduleReminder() {
+            clearTimeout(reminderTimer);
+            if (!motivationSettings.remind) return;
+            const now = new Date();
+            const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, reminderMinutes(), 0, 0);
+            if (target <= now) target.setDate(target.getDate() + 1);
+            reminderTimer = setTimeout(() => { checkStreakAndQuotaDate(); maybeRemind(); scheduleReminder(); },
+                Math.min(target - now + 1000, 2147000000));
+        }
+        // バックグラウンドの定期チェック（サービスワーカー）が読む状態を保存
+        function syncReminderState() {
+            try {
+                if (!("caches" in window)) return;
+                const state = { remind: !!motivationSettings.remind, minutes: reminderMinutes(), lastStudyDate, streakDays,
+                    remindedDate: localStorage.getItem(REMINDED_KEY) || "", ...reminderMessage() };
+                caches.open(REMIND_STATE_CACHE).then(c => c.put("./__reminder_state__", new Response(JSON.stringify(state),
+                    { headers: { "Content-Type": "application/json" } }))).catch(() => {});
+            } catch (e) {}
+        }
+        async function registerReminderSync(on) {
+            try {
+                if (!navigator.serviceWorker) return "none";
+                const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 3000))]);
+                if (!reg || !reg.periodicSync) return "none";
+                if (!on) { await reg.periodicSync.unregister("streak-reminder"); return "off"; }
+                const st = await navigator.permissions.query({ name: "periodic-background-sync" });
+                if (st.state !== "granted") return "none";
+                await reg.periodicSync.register("streak-reminder", { minInterval: 60 * 60 * 1000 });
+                return "on";
+            } catch (e) { return "none"; }
+        }
+        async function renderReminderStatus() {
+            const el = document.getElementById("remind-status");
+            if (!el) return;
+            if (!motivationSettings.remind) { el.textContent = ""; return; }
+            const parts = [];
+            if (!("Notification" in window)) parts.push("この端末・ブラウザはスマホの通知に対応していません（アプリ内の表示だけになります）");
+            else if (Notification.permission === "denied") parts.push("通知がブロックされています。端末やブラウザの設定で、このアプリの通知を許可してください");
+            else if (Notification.permission === "default") parts.push("通知の許可がまだです。スイッチを入れ直すと許可を求めます");
+            const bg = await registerReminderSync(true);
+            parts.push(bg === "on" ? "✅ アプリを閉じていても、ブラウザが定期的に確認して通知します（時刻は多少ずれることがあります）"
+                : "ℹ️ アプリを開いているか裏に残っている間は時刻に通知します。閉じている間の通知はこのブラウザでは使えないため、カレンダー登録がおすすめです");
+            el.textContent = parts.join("　");
+        }
+        function onReminderToggle() {
+            const el = document.getElementById("remind-toggle");
+            motivationSettings.remind = !!(el && el.checked);
+            saveJson(MOTIVATION_KEY, motivationSettings);
+            const after = () => { syncReminderState(); scheduleReminder(); renderReminderStatus(); };
+            if (motivationSettings.remind && "Notification" in window && Notification.permission === "default") {
+                Notification.requestPermission().then(after).catch(after);
+            } else {
+                if (!motivationSettings.remind) registerReminderSync(false);
+                after();
+            }
+        }
+        function onReminderTimeChange() {
+            const el = document.getElementById("remind-time-input");
+            if (el && /^\d{1,2}:\d{2}$/.test(el.value)) motivationSettings.remindTime = el.value;
+            saveJson(MOTIVATION_KEY, motivationSettings);
+            syncReminderState();
+            scheduleReminder();
+        }
+        // カレンダー用（毎日、設定した時刻に通知が鳴る予定を1件）
+        function downloadReminderIcs() {
+            const pad = n => String(n).padStart(2, "0");
+            const mins = reminderMinutes();
+            const d = new Date();
+            const day = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+            const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+            const bookName = (getCurrentBook() && getCurrentBook().name) || "暗記カード";
+            const ics = [
+                "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ap-study-app//streak-reminder//JA", "CALSCALE:GREGORIAN",
+                "BEGIN:VEVENT",
+                `UID:streak-reminder-${Date.now()}@ap-study-app`,
+                `DTSTAMP:${stamp}`,
+                `DTSTART:${day}T${pad(Math.floor(mins / 60))}${pad(mins % 60)}00`,
+                "DURATION:PT10M",
+                "RRULE:FREQ=DAILY",
+                `SUMMARY:🔥 暗記カード（${bookName}）で連続記録をつなごう`,
+                "DESCRIPTION:今日まだならアプリを開いて1語だけでも進めましょう。",
+                "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:PT0M", "DESCRIPTION:暗記カードの時間です", "END:VALARM",
+                "END:VEVENT", "END:VCALENDAR", ""
+            ].join("\r\n");
+            const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "study-reminder.ics";
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+            showToast("📅 ファイルを開いて、カレンダーに追加してください");
+        }
+
         // ---------- 設定 ----------
         function renderMotivationSettings() {
             const a = document.getElementById("adaptive-toggle");
@@ -2652,6 +2797,11 @@
             if (r) r.checked = !!motivationSettings.reward;
             const t = document.getElementById("reward-text-input");
             if (t) t.value = motivationSettings.rewardText || "";
+            const rm = document.getElementById("remind-toggle");
+            if (rm) rm.checked = !!motivationSettings.remind;
+            const rt = document.getElementById("remind-time-input");
+            if (rt) rt.value = motivationSettings.remindTime || "20:00";
+            renderReminderStatus();
         }
         function saveMotivationSettings() {
             const a = document.getElementById("adaptive-toggle");
@@ -4233,6 +4383,8 @@
         const STREAK_KEY = "AP_STUDY_STREAK_DAYS";
         const LAST_DATE_KEY = "AP_STUDY_LAST_DATE";
         const TODAY_COUNT_KEY = "AP_STUDY_TODAY_COUNT";
+        const LAST_STUDY_KEY = "AP_STUDY_LAST_STUDY_DATE";   // 最後に1語以上学習した日（連続日数の判定に使う）
+        const REMINDED_KEY = "AP_STUDY_REMINDED_DATE";       // リマインダーを出した日（1日1回まで）
         const QUOTA_STORAGE_KEY = "AP_STUDY_DAILY_QUOTA";
         const SPEECH_VOLUME_KEY = "AP_STUDY_SPEECH_VOLUME";
 
@@ -4246,6 +4398,8 @@
         let streakDays = parseInt(localStorage.getItem(STREAK_KEY) || "0", 10);
         let lastDate = localStorage.getItem(LAST_DATE_KEY) || "";
         let todayCount = parseInt(localStorage.getItem(TODAY_COUNT_KEY) || "0", 10);
+        // 以前の版は「最後に学習した日」を持っていなかったので、手元の記録から推定して引き継ぐ
+        let lastStudyDate = localStorage.getItem(LAST_STUDY_KEY) || ((todayCount > 0 || streakDays > 0) ? lastDate : "");
         let dailyTargetQuota = parseInt(localStorage.getItem(QUOTA_STORAGE_KEY) || "10", 10);
         let speechVolume = parseFloat(localStorage.getItem(SPEECH_VOLUME_KEY) || "1.0");
 
@@ -4288,6 +4442,14 @@
 
             restoreSavedFormat();
             checkStreakAndQuotaDate();
+            scheduleReminder();
+            setTimeout(maybeRemind, 1500);
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState !== "visible") return;
+                checkStreakAndQuotaDate();   // 日付が変わっていたら連続日数・今日の語数を更新
+                scheduleReminder();
+                maybeRemind();
+            });
             updateStarBadge();
             updateProgress();
             renderScopeSelectors();
@@ -4339,25 +4501,24 @@
             });
         });
 
+        // 連続日数：1語以上学習した日が、昨日から続いていれば +1、間が空いたら 1 からやり直し。
+        //   ・アプリを開いただけでは増えない（「次の問題へ」で1語進めた日だけ数える）
+        //   ・昨日まで続いていて今日まだの間は、数字はそのまま（今日学習すると +1）
         function checkStreakAndQuotaDate() {
             const today = localDateStr();
-            
             if (lastDate !== today) {
-                const yesterday = localDateStr(-1);
-                if (lastDate !== yesterday && lastDate !== "") {
-                    streakDays = 1;
-                } else if (lastDate === "") {
-                    streakDays = 1;
-                }
                 todayCount = 0;
                 lastDate = today;
-
-                localStorage.setItem(STREAK_KEY, streakDays.toString());
                 localStorage.setItem(LAST_DATE_KEY, lastDate);
-                localStorage.setItem(TODAY_COUNT_KEY, todayCount.toString());
+                localStorage.setItem(TODAY_COUNT_KEY, "0");
             }
-
+            // 昨日も今日も学習していなければ、連続は途切れている
+            if (streakDays > 0 && lastStudyDate !== today && lastStudyDate !== localDateStr(-1)) {
+                streakDays = 0;
+                localStorage.setItem(STREAK_KEY, "0");
+            }
             updateStreakDisplay();
+            syncReminderState();
         }
 
         function incrementTodayStudyCount() {
@@ -4365,10 +4526,12 @@
             if (lastDate !== today) {
                 checkStreakAndQuotaDate();
             }
-
-            if (todayCount === 0 && streakDays === 0) {
-                streakDays = 1;
-                localStorage.setItem(STREAK_KEY, "1");
+            if (lastStudyDate !== today) {
+                streakDays = (lastStudyDate === localDateStr(-1) && streakDays > 0) ? streakDays + 1 : 1;
+                lastStudyDate = today;
+                localStorage.setItem(STREAK_KEY, String(streakDays));
+                localStorage.setItem(LAST_STUDY_KEY, today);
+                syncReminderState();
             }
 
             todayCount++;
@@ -4379,7 +4542,15 @@
 
         function updateStreakDisplay() {
             const streakText = document.getElementById("streak-days-text");
-            if (streakText) streakText.innerText = `${streakDays}日目`;
+            if (streakText) {
+                streakText.innerText = `${streakDays}日目`;
+                const pendingToday = streakDays > 0 && lastStudyDate !== localDateStr();
+                const st = streakText.closest(".stat-item");
+                if (st) {
+                    st.classList.toggle("streak-pending", pendingToday);
+                    st.title = pendingToday ? `今日はまだ学習していません。今日1語進めると ${streakDays + 1}日目になります` : "連続学習日数";
+                }
+            }
 
             const quotaText = document.getElementById("today-quota-text");
             if (quotaText) {
@@ -4644,9 +4815,31 @@ function generateSmartClozeText(item, targetType) {
             const termBtn = document.getElementById("btn-speak-term");
             if (termBtn) termBtn.innerText = "⏹️ 停止";
 
-            speakText(questionTermName(currentItem), () => {
+            speakText(questionSpeechText(), () => {
                 stopCardSpeech();
             });
+        }
+
+        // 問題欄の「🔊 読み上げ」で読む文章。
+        //   用語が問題の形式（1・5・6）→ 用語名
+        //   説明から用語を当てる形式（2・3・4・7・8・9）→ 画面に出ている問題文（伏せ字は「まるまる」）。
+        //   4択では続けて選択肢も読む（どれが正解かは読まない）。正解の用語名は読まない。
+        function questionSpeechText() {
+            const format = document.getElementById("format-select").value;
+            if (format === "term_summary" || format === "term_summary_blank" || format === "term_details_blank") {
+                return questionTermName(currentItem);
+            }
+            const q = document.querySelector("#question-text .masked-question");
+            let text = q ? q.innerText : "";
+            text = text.replace(/〇〇/g, "まるまる")
+                .split("\n").map(l => l.replace(/^\s*・\s*/, "").trim()).filter(Boolean).join("。\n")
+                .replace(/。。/g, "。");
+            if (format.startsWith("quiz_")) {
+                const labels = [...document.querySelectorAll("#question-text .quiz-opt-label")].map(e => e.textContent.trim());
+                const marks = ["A", "B", "C", "D"];
+                if (labels.length) text += "。\n選択肢。" + labels.map((l, i) => `${marks[i]}、${l}`).join("。");
+            }
+            return text.replace(/。+/g, "。");
         }
 
         function playCurrentCardSpeech() {
@@ -5353,6 +5546,7 @@ function generateSmartClozeText(item, targetType) {
             if (!detailsContainer) return;
 
             // 表示順：試験 → 語源 → 例え → 詳細 → キーワード → 30字定義 →（確認用の項目）
+            // ※4択のときだけ：2行要約メモ → 試験 → 語源 → …（確認用の項目はなし）
             const allDetailItems = [
                 { key: "exam", title: "🎯 試験での頻出・関連箇所", text: item.exam },
                 { key: "etymology", title: "🔤 英語の翻訳・語源からの理解", text: item.etymology },
@@ -5363,8 +5557,14 @@ function generateSmartClozeText(item, targetType) {
                 { key: "summary", title: "📌 2行要約メモ", text: item.summary }
             ];
 
+            const isQuizFormat = String(format || "").startsWith("quiz_");
             let bottomKey = "summary";
-            if (format === "details_term" || format === "term_details_blank") {
+            if (isQuizFormat) {
+                // 4択：選択肢と「回答と解説」の下に埋もれないよう、2行要約メモを一番上（試験での頻出の上）に置く
+                const s = allDetailItems.findIndex(d => d.key === "summary");
+                allDetailItems.unshift(allDetailItems.splice(s, 1)[0]);
+                bottomKey = null;
+            } else if (format === "details_term" || format === "term_details_blank") {
                 bottomKey = "details";
             } else if (format === "keywords_term") {
                 bottomKey = "keywords";
@@ -5595,11 +5795,11 @@ function openTermModal(id, fromRelated = false, isBack = false) {
     const modalBody = document.getElementById("modal-body-content");
     // 表示順：試験 → 語源 → 例え → 詳細 → 2行要約 → 30字定義 → キーワード
     const modalSections = [
+        ["📌 2行要約メモ", item.summary, true],
         ["🎯 試験での頻出・関連箇所", item.exam],
         ["🔤 英語の翻訳・語源からの理解", item.etymology],
         ["🐟 例を用いたわかりやすい解釈", item.analogy],
         ["📖 詳細な役割", item.details],
-        ["📌 2行要約メモ", item.summary, true],
         ["📝 30字定義", item.def30],
         ["🔍 逆引きキーワード", item.keywords],
     ];
@@ -5903,6 +6103,7 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                 mastered: Array.from(masteredIds),
                 fuzzy: Array.from(fuzzyIds),
                 streakDays: streakDays,
+                lastStudyDate: lastStudyDate,
                 lastDate: lastDate,
                 todayCount: todayCount,
                 dailyTargetQuota: dailyTargetQuota,
@@ -6041,6 +6242,13 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                     if (typeof imported.lastDate === "string") {
                         lastDate = imported.lastDate;
                         localStorage.setItem(LAST_DATE_KEY, lastDate);
+                    }
+                    if (typeof imported.lastStudyDate === "string") {
+                        lastStudyDate = imported.lastStudyDate;
+                        localStorage.setItem(LAST_STUDY_KEY, lastStudyDate);
+                    } else if (typeof imported.lastDate === "string" && typeof imported.streakDays === "number" && imported.streakDays > 0) {
+                        lastStudyDate = imported.lastDate;   // 古い形式のバックアップ
+                        localStorage.setItem(LAST_STUDY_KEY, lastStudyDate);
                     }
                     if (typeof imported.todayCount === "number") {
                         todayCount = imported.todayCount;

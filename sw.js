@@ -37,7 +37,7 @@ self.addEventListener('activate', event => {
     caches.keys().then(cacheNames =>
       Promise.all(
         cacheNames.map(cache => {
-          if (cache !== CACHE_NAME) {
+          if (cache !== CACHE_NAME && cache !== 'ap-study-state') {   // リマインダーの状態は残す
             return caches.delete(cache);
           }
         })
@@ -76,4 +76,29 @@ self.addEventListener('notificationclick', event => {
       return self.clients.openWindow ? self.clients.openWindow('./index.html') : undefined;
     })
   );
+});
+
+// 🔔 連続記録のリマインダー（Android の Chrome などでホーム画面に追加した場合のバックグラウンド確認）
+//   アプリが保存した状態を読み、「今日まだ学習していない＆設定時刻を過ぎた＆今日まだ通知していない」ときだけ通知する
+self.addEventListener('periodicsync', event => {
+  if (event.tag !== 'streak-reminder') return;
+  event.waitUntil((async () => {
+    const cache = await caches.open('ap-study-state');
+    const res = await cache.match('./__reminder_state__');
+    if (!res) return;
+    const st = await res.json();
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    if (!st.remind || st.lastStudyDate === today || st.remindedDate === today) return;
+    if (now.getHours() * 60 + now.getMinutes() < st.minutes) return;
+    const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const yesterday = `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}`;
+    const alive = st.streakDays > 0 && st.lastStudyDate === yesterday;
+    const title = alive ? `🔥 連続${st.streakDays}日の記録が今日で途切れます` : '📖 今日の暗記カード、まだです';
+    const body = alive ? `今日はまだ学習していません。1語進めれば ${st.streakDays + 1}日目につながります` : '1語だけでもOK。今日から連続記録を始めましょう';
+    await self.registration.showNotification(title, { body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'streak-reminder' });
+    st.remindedDate = today;
+    await cache.put('./__reminder_state__', new Response(JSON.stringify(st), { headers: { 'Content-Type': 'application/json' } }));
+  })());
 });
