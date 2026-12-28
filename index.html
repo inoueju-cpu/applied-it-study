@@ -1744,6 +1744,14 @@
             border: 1px solid var(--accent); border-radius: 999px; padding: 0 6px; margin-right: 6px; vertical-align: 1px;
         }
         .qx-actions { display: flex; gap: 6px; margin-top: 4px; }
+        .modal-status-row { display: flex; gap: 8px; margin: 2px 0 10px; flex-wrap: wrap; }
+        .modal-status-row:empty { display: none; }
+        .modal-status-btn { flex: 1 1 0; min-width: 0; padding: 8px 6px; border-radius: 10px; border: 1.5px solid var(--border-color); background: var(--card-bg); color: var(--text-main); font-size: 0.82rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .modal-status-btn.star.on { background: #ffc107; border-color: #ffc107; color: #1a1a1a; }
+        .modal-status-btn.fuzzy.on { background: rgba(255, 152, 0, 0.15); border-color: #ff9800; color: #e65100; }
+        .modal-status-btn.master.on { background: rgba(46, 125, 50, 0.12); border-color: var(--master-green); color: var(--master-green); }
+        body.dark-mode .modal-status-btn.fuzzy.on { color: #ffb74d; }
+        .qx-star.on { background: #ffc107; border-color: #ffc107; color: #1a1a1a; }
         .qx-btn {
             font-size: 0.7rem; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border-color);
             background: var(--bg-light); color: var(--link); cursor: pointer; font-weight: 600;
@@ -2248,6 +2256,7 @@
                 <div id="modal-term-title" class="modal-term-title">用語名</div>
                 <button id="modal-speech-btn" class="audio-btn" style="margin-right: 10px;">🔊 読み上げ</button>
             </div>
+            <div id="modal-status-row" class="modal-status-row"></div>
             <div id="modal-body-content" class="modal-body">
             </div>
         </div>
@@ -2452,10 +2461,9 @@
                 const what = kind === "quiz" ? "4択" : "穴埋め";
                 if (acc >= ADAPTIVE_UP && st.level < 5) {
                     st.level++; st.hist = [];
-                    msg = `🎚 ${what}の正解率${pct}%：少し難しくします（レベル${st.level}/5）`;
+                    msg = `🎉 ${what}レベルアップ！ 難しさ ${st.level}/5（直近の正解率${pct}%）`;
                 } else if (acc <= ADAPTIVE_DOWN && st.level > 1) {
-                    st.level--; st.hist = [];
-                    msg = `🎚 ${what}の正解率${pct}%：少しやさしくします（レベル${st.level}/5）`;
+                    st.level--; st.hist = [];   // 下がるときは知らせない（裏で調整するだけ）
                 }
             }
             saveJson(ADAPTIVE_KEY, adaptiveData);
@@ -2467,13 +2475,10 @@
             if (!el) return;
             const kind = getAdaptiveKind(document.getElementById("format-select").value);
             if (!kind || !motivationSettings.adaptive || !currentItem) { el.style.display = "none"; return; }
+            // 表示は今のレベルだけ（正解率の集計や、下がったことは表に出さない）
             const st = getAdaptiveState(kind);
-            const n = st.hist.length;
-            const acc = n ? Math.round(st.hist.reduce((a, b) => a + b, 0) / n * 100) : 0;
             el.style.display = "block";
-            el.innerHTML = `🎚 難しさ <b>${st.level}</b>/5　` + (n >= ADAPTIVE_MIN
-                ? `直近の正解率 <b>${acc}%</b>（${n}問）`
-                : `正解率を集計中（${n}/${ADAPTIVE_MIN}問）`) + `　<span class="adaptive-target">目標 85%</span>`;
+            el.innerHTML = `🎚 難しさ レベル <b>${st.level}</b>/5`;
         }
         function resetAdaptive() {
             if (!confirm("4択・穴埋めの難しさを標準（レベル3）に戻しますか？")) return;
@@ -3673,6 +3678,7 @@
                         <div class="qx-actions">
                             ${o.summary ? `<button class="qx-btn" onclick="toggleQuizSummary(${i}, this)" aria-expanded="false">2行要約 ▼</button>` : ""}
                             ${o.isDistractor ? "" : `<button class="qx-btn" onclick="openTermModal(${o.id})">詳細を開く</button>`}
+                            ${(o.isDistractor || isCorrect) ? "" : starChipHtml(o.id)}
                         </div>
                         <div class="qx-summary" id="quiz-summary-${i}" hidden>${richText(o.summary || "", true)}</div>
                     </div>`;
@@ -5148,6 +5154,42 @@ function generateSmartClozeText(item, targetType) {
             updateStatusIconsInTable(id);
         }
 
+        // ---------- 詳細画面・回答と解説から「要復習」などを付ける ----------
+        //   4択のハズレの選択肢（関連用語）も、答え合わせのついでに要復習へ入れられるように
+        function starChipHtml(id) {
+            const on = starredIds.has(id);
+            return `<button class="qx-btn qx-star${on ? " on" : ""}" data-star-id="${id}" onclick="toggleStarFromUi(${id})" aria-pressed="${on}">${on ? "★ 要復習に追加済" : "☆ 要復習に追加"}</button>`;
+        }
+        function refreshStarChips(id) {
+            document.querySelectorAll(`.qx-star[data-star-id="${id}"]`).forEach(b => { b.outerHTML = starChipHtml(id); });
+        }
+        function toggleStarFromUi(id) {
+            toggleStar(id);
+            refreshStarChips(id);
+            renderModalStatus();
+            const t = findTermById(id);
+            if (t) showToast(starredIds.has(id) ? `★ 「${t.term.replace(/\s*[（(].*$/, "")}」を要復習に追加しました` : "要復習から外しました");
+        }
+        function toggleModalStatus(kind) {
+            const id = openTermModal.currentId;
+            if (id == null) return;
+            if (kind === "star") return toggleStarFromUi(id);
+            if (kind === "fuzzy") toggleFuzzy(id); else toggleMaster(id);
+            renderModalStatus();
+        }
+        function renderModalStatus() {
+            const row = document.getElementById("modal-status-row");
+            const id = openTermModal.currentId;
+            if (!row) return;
+            const item = id != null ? findTermById(id) : null;
+            if (!item || item.isDistractor) { row.innerHTML = ""; return; }
+            const st = starredIds.has(id), fz = fuzzyIds.has(id), ms = masteredIds.has(id);
+            row.innerHTML = `
+                <button class="modal-status-btn star${st ? " on" : ""}" onclick="toggleModalStatus('star')" aria-pressed="${st}">${st ? "★ 要復習" : "☆ 要復習"}</button>
+                <button class="modal-status-btn fuzzy${fz ? " on" : ""}" onclick="toggleModalStatus('fuzzy')" aria-pressed="${fz}">🤔 あいまい</button>
+                <button class="modal-status-btn master${ms ? " on" : ""}" onclick="toggleModalStatus('master')" aria-pressed="${ms}">${ms ? "✅ 覚えた" : "☑️ 覚えた"}</button>`;
+        }
+
         function updateStatusIconsInTable(id) {
             const isStarred = starredIds.has(id);
             const isFuzzy = fuzzyIds.has(id);
@@ -5786,6 +5828,7 @@ function openTermModal(id, fromRelated = false, isBack = false) {
     if (backBtn) backBtn.style.display = modalHistory.length ? "inline-block" : "none";
 
     document.getElementById("modal-term-title").innerText = `ID.${item.localId} ${item.term}`;
+    renderModalStatus();
     
     const speechBtn = document.getElementById("modal-speech-btn");
     if (speechBtn) {
