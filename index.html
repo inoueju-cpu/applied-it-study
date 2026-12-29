@@ -1744,6 +1744,25 @@
             border: 1px solid var(--accent); border-radius: 999px; padding: 0 6px; margin-right: 6px; vertical-align: 1px;
         }
         .qx-actions { display: flex; gap: 6px; margin-top: 4px; }
+        .scenario-text { font-size: 0.98rem; line-height: 1.85; text-align: left; font-weight: 600; }
+        .qr-why { margin-top: 8px; padding: 8px 10px; border-radius: 8px; font-size: 0.85rem; line-height: 1.7; background: var(--bg-light); }
+        .qr-why b { display: block; font-size: 0.78rem; margin-bottom: 2px; }
+        .qr-why.ok b { color: var(--master-green); }
+        .qr-why.ng b { color: #d64545; }
+        .confusion-panel { padding: 4px 2px 20px; }
+        .conf-head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+        .conf-desc { font-size: 0.82rem; color: var(--text-muted); line-height: 1.6; }
+        .conf-start-btn { width: 100%; padding: 12px; font-weight: 700; background: var(--primary); color: #fff; border: none; border-radius: 12px; }
+        .conf-card { border: 1.5px solid var(--border-color); border-radius: 14px; padding: 12px; margin-bottom: 10px; background: var(--card-bg); }
+        .conf-pair { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 800; font-size: 0.98rem; }
+        .conf-x { color: #d64545; font-weight: 900; }
+        .conf-term-link { background: none; border: none; padding: 0; font: inherit; font-weight: 800; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+        body.dark-mode .conf-term-link { color: #8ab4f8; }
+        .conf-dummy { margin-left: 6px; font-size: 0.68rem; font-weight: 700; color: var(--text-muted); border: 1px solid var(--border-color); border-radius: 6px; padding: 1px 5px; }
+        .confusion-panel .qx-btn { white-space: nowrap; }
+        .confusion-panel .qx-btn.conf-go { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .conf-meta { font-size: 0.78rem; color: var(--text-muted); margin: 4px 0 6px; }
+        .conf-empty { text-align: center; padding: 30px 12px; color: var(--text-muted); line-height: 1.8; font-size: 0.9rem; }
         .modal-status-row { display: flex; gap: 8px; margin: 2px 0 10px; flex-wrap: wrap; }
         .modal-status-row:empty { display: none; }
         .modal-status-btn { flex: 1 1 0; min-width: 0; padding: 8px 6px; border-radius: 10px; border: 1.5px solid var(--border-color); background: var(--card-bg); color: var(--text-main); font-size: 0.82rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
@@ -1892,6 +1911,9 @@
                             <option value="quiz_summary1">8. 4択：要約の1行だけ ➔ 用語（むずかしめ）</option>
                             <option value="quiz_def30">9. 4択：30字定義 ➔ 用語</option>
                         </optgroup>
+                        <optgroup label="🧩 シナリオ問題（本番形式）">
+                            <option value="quiz_scenario">10. シナリオ：要件 ➔ 最適なサービス</option>
+                        </optgroup>
                     </select>
                 </div>
                 <div>
@@ -1904,6 +1926,7 @@
                         <option value="fuzzy">4. 🤔 あいまいのみ</option>
                         <option value="starred">5. ⭐ 要復習のみ</option>
                         <option value="mastered">6. ✅ 覚えたのみ</option>
+                        <option value="confused">7. 🔀 取り違えた組み合わせ</option>
                     </select>
                 </div>
                 <div>
@@ -2030,9 +2053,11 @@
         <button id="sub-tab-starred" class="sub-tab-btn active" onclick="switchReviewSubTab('starred')">⭐ 要復習 (<span id="sub-star-count">0</span>)</button>
         <button id="sub-tab-fuzzy" class="sub-tab-btn" onclick="switchReviewSubTab('fuzzy')">🤔 あいまい (<span id="sub-fuzzy-count">0</span>)</button>
         <button id="sub-tab-mastered" class="sub-tab-btn" onclick="switchReviewSubTab('mastered')">✅ 覚えた (<span id="sub-mastered-count">0</span>)</button>
+        <button id="sub-tab-confusion" class="sub-tab-btn" onclick="switchReviewSubTab('confusion')">🔀 取り違え (<span id="sub-confusion-count">0</span>)</button>
     </div>
+    <div id="confusion-panel" class="confusion-panel" hidden></div>
 
-    <div class="audio-player-panel">
+    <div class="audio-player-panel" id="review-audio-panel">
         <div class="audio-player-title">
             <span>🎧 連続音声聞き流しモード</span>
         </div>
@@ -2043,7 +2068,7 @@
     </div>
 
 
-    <div class="table-wrapper">
+    <div class="table-wrapper" id="review-table-wrapper">
         <table id="review-table">
             <thead>
                 <tr>
@@ -2126,8 +2151,8 @@
                 <h3>🧠 続けるための仕組み</h3>
                 <div class="setting-row">
                     <div>
-                        <b>🎚 正解率85%に合わせて難しさを自動調整</b>
-                        <div class="setting-desc">4択は選択肢の紛らわしさ、穴埋めは穴の数を、直近の正解率が85%前後になるよう試験ごとに変えます（10問たまるごとに判断）</div>
+                        <b>🎚 正解率に合わせて難しさを自動調整</b>
+                        <div class="setting-desc">4択は選択肢の紛らわしさ、穴埋めは穴の数を、試験ごとに変えます。直近の正解率が9割以上なら1つ難しく、7割以下なら1つやさしくします（10問以上たまってから判断）</div>
                     </div>
                     <label class="switch"><input type="checkbox" id="adaptive-toggle" onchange="saveMotivationSettings()"><span class="slider"></span></label>
                 </div>
@@ -2422,13 +2447,14 @@
         // ---------- ① 難しさの自動調整（正解率85%） ----------
         //   レベル1（やさしい）〜5（むずかしい）。標準は3（これまでと同じ出し方）。
         //   直近の結果（最大20問・10問以上たまってから）で判断：
-        //   正解率93%以上 ➔ 1つ難しく ／ 75%以下 ➔ 1つやさしく（変えたら数え直し）
-        const ADAPTIVE_WINDOW = 20, ADAPTIVE_MIN = 10, ADAPTIVE_UP = 0.93, ADAPTIVE_DOWN = 0.75;
+        //   正解率90%以上 ➔ 1つ難しく ／ 70%以下 ➔ 1つやさしく（変えたら数え直し）
+        const ADAPTIVE_WINDOW = 20, ADAPTIVE_MIN = 10, ADAPTIVE_UP = 0.9, ADAPTIVE_DOWN = 0.7;
         const CLOZE_FACTORS = [0.5, 0.75, 1, 1.35, 1.7];    // 穴の数の倍率（レベル1〜5）
         let adaptiveData = loadJson(ADAPTIVE_KEY, {});
 
         function getAdaptiveKind(format) {
             if (!format) return null;
+            if (format === "quiz_scenario") return null;   // シナリオは選択肢が固定なので難しさの調整なし
             if (format.startsWith("quiz_")) return "quiz";
             if (format.endsWith("_blank")) return "cloze";
             return null;
@@ -3599,7 +3625,11 @@
             let source = isDef ? String(currentItem.def30 || "").replace(/（\d+文字）\s*$/, "") : currentItem.summary;
             if (format === "quiz_summary1") source = pickOneSummaryLine(currentItem);
             const questionHtml = emphasizeQuotes(maskedQuestionHtml(source, currentItem), true);
-            const options = shuffleArray([currentItem, ...pickDistractors(currentItem, source)]);
+            let distractors = pickDistractors(currentItem, source);
+            // 🔀 取り違えた組み合わせの練習：取り違えた相手を必ず選択肢に入れる
+            const partner = confusionPartnerFor(currentItem);
+            if (partner && !distractors.some(d => d.id === partner.id)) distractors = [partner, ...distractors.slice(0, 2)];
+            const options = shuffleArray([currentItem, ...distractors]);
             quizState = { options, answered: false };
             const marks = ["A", "B", "C", "D"];
             qText.innerHTML = `<div class="quiz-question"><div class="masked-question">${questionHtml}</div>
@@ -3670,11 +3700,15 @@
                     ? `<span class="qr-badge ok">${picked ? "◯ 正解（あなたの選択）" : "◯ 正解"}</span>`
                     : (picked ? `<span class="qr-badge ng">✖ あなたの選択</span>` : ""))
                     + (o.isDistractor ? `<span class="qr-badge dummy" title="出題されない、選択肢のためだけの用語です">選択肢専用</span>` : "");
+                const sc = quizState.scenario;
+                const reason = sc ? (isCorrect ? sc.why : (sc.ng || {})[scenarioOptKey(o)]) : "";
+                const diffHtml = isCorrect ? "" : (pairDiffHtml(currentItem, o) || (o.isDistractor && o.diff ? `<div class="qr-diff qr-diff-plain">👉 見分け方：${escapeHtml(o.diff)}</div>` : ""));
                 return `
                     <div class="qr-item ${cls}">
                         <div class="qr-head"><span class="quiz-mark">${marks[i]}</span><span class="qr-term">${escapeHtml(o.term)}</span>${badge}</div>
                         <div class="qr-def">${escapeHtml(quizShortDef(o))}</div>
-                        ${isCorrect ? "" : (pairDiffHtml(currentItem, o) || (o.isDistractor && o.diff ? `<div class="qr-diff qr-diff-plain">👉 見分け方：${escapeHtml(o.diff)}</div>` : ""))}
+                        ${reason ? `<div class="qr-why ${isCorrect ? "ok" : "ng"}"><b>${isCorrect ? "◯ この問題で正解になる理由" : "✖ この問題で選ばない理由"}</b>${escapeHtml(reason)}</div>` : ""}
+                        ${sc && !picked ? "" : diffHtml}
                         <div class="qx-actions">
                             ${o.summary ? `<button class="qx-btn" onclick="toggleQuizSummary(${i}, this)" aria-expanded="false">2行要約 ▼</button>` : ""}
                             ${o.isDistractor ? "" : `<button class="qx-btn" onclick="openTermModal(${o.id})">詳細を開く</button>`}
@@ -3706,7 +3740,8 @@
                 else if (i === index) btn.classList.add("wrong");
             });
             const days = recordGrade(currentItem, correct);
-            recordAdaptive("quiz", correct, false);
+            if (!quizState.scenario) recordAdaptive("quiz", correct, false);
+            recordConfusion(currentItem, quizState.options, chosen);
             const result = document.getElementById("quiz-result");
             if (result) {
                 result.className = "quiz-result " + (correct ? "ok" : "ng");
@@ -5100,6 +5135,8 @@ function generateSmartClozeText(item, targetType) {
             if (subFuzzy) subFuzzy.innerText = countInScope(fuzzyIds);
             const subMaster = document.getElementById("sub-mastered-count");
             if (subMaster) subMaster.innerText = countInScope(masteredIds);
+            const subConf = document.getElementById("sub-confusion-count");
+            if (subConf) subConf.innerText = activeConfusions().length;
         }
 
         function toggleStar(id) {
@@ -5152,6 +5189,185 @@ function generateSmartClozeText(item, targetType) {
                 updateFuzzyButtonState();
             }
             updateStatusIconsInTable(id);
+        }
+
+        // ===================================================================
+        // 🔀 取り違えた組み合わせ（4択・シナリオで間違えた「正解」と「選んだ用語」の組を記録）
+        //   ・間違えるたびに回数 +1。その組が選択肢に並んだ問題で2回続けて正解すると「克服」扱い
+        //   ・出題対象「7. 🔀 取り違えた組み合わせ」では、取り違えた相手を必ず選択肢に入れる
+        // ===================================================================
+        const CONFUSION_KEY = "AP_STUDY_CONFUSION";
+        const CONF_CLEAR = 2;
+        let confusionData = loadJson(CONFUSION_KEY, {});
+        let forcedPartnerOnce = null;
+        function confTable(bookKey) {
+            const k = bookKey || (getCurrentBook() ? getCurrentBook().key : "_");
+            if (!confusionData[k] || typeof confusionData[k] !== "object") confusionData[k] = {};
+            return confusionData[k];
+        }
+        function confKey(a, b) { return a < b ? `${a}|${b}` : `${b}|${a}`; }
+        function findAnyById(uid) { return findTermById(uid) || ALL_DISTRACTORS.find(d => d.id === uid) || null; }
+        function recordConfusion(correctItem, options, chosen) {
+            if (!correctItem || !chosen) return;
+            const tbl = confTable(correctItem.bookKey);
+            if (chosen.id !== correctItem.id) {
+                const k = confKey(correctItem.id, chosen.id);
+                const e = tbl[k] || (tbl[k] = { w: 0, s: 0, last: "" });
+                e.w++; e.s = 0; e.last = localDateStr(); e.q = correctItem.id;
+            } else {
+                (options || []).forEach(o => {
+                    if (o.id === correctItem.id) return;
+                    const e = tbl[confKey(correctItem.id, o.id)];
+                    if (e && e.w > 0 && e.s < CONF_CLEAR) e.s++;
+                });
+            }
+            saveJson(CONFUSION_KEY, confusionData);
+            updateStarBadge();
+        }
+        function activeConfusions() {
+            const book = getCurrentBook();
+            if (!book) return [];
+            const tbl = confTable(book.key);
+            return Object.keys(tbl).map(k => {
+                const e = tbl[k];
+                const [x, y] = k.split("|").map(Number);
+                const a = findAnyById(x), b = findAnyById(y);
+                return { key: k, a, b, w: e.w || 0, s: e.s || 0, last: e.last || "", q: e.q };
+            }).filter(c => c.a && c.b && c.w > 0 && c.s < CONF_CLEAR && !(c.a.isDistractor && c.b.isDistractor))
+              .sort((p, q) => (q.w - p.w) || String(q.last).localeCompare(String(p.last)));
+        }
+        // 出題対象が「取り違え」のときに、選択肢へ必ず入れる相手（回数が多いほど選ばれやすい）
+        function confusionPartnerFor(item) {
+            if (forcedPartnerOnce) {
+                const p = forcedPartnerOnce; forcedPartnerOnce = null;
+                if (p.id !== item.id) return p;
+            }
+            if (document.getElementById("target-select").value !== "confused") return null;
+            const list = activeConfusions().filter(c => c.a.id === item.id || c.b.id === item.id);
+            if (!list.length) return null;
+            const total = list.reduce((s, c) => s + c.w, 0);
+            let r = Math.random() * total;
+            for (const c of list) { r -= c.w; if (r <= 0) return c.a.id === item.id ? c.b : c.a; }
+            const c = list[0]; return c.a.id === item.id ? c.b : c.a;
+        }
+        function renderConfusionPanel() {
+            const panel = document.getElementById("confusion-panel");
+            if (!panel) return;
+            const list = activeConfusions();
+            if (!list.length) {
+                panel.innerHTML = `<div class="conf-empty">🔀 まだ取り違えた組み合わせはありません。<br>4択やシナリオ問題で間違えると、「正解」と「選んだ用語」の組がここに記録されます。</div>`;
+                return;
+            }
+            const head = `<div class="conf-head">
+                <div class="conf-desc">4択・シナリオ問題で取り違えた組み合わせです（多い順）。その組が並んだ問題で2回続けて正解すると、ここから消えます。用語名をタップすると詳細が開きます。</div>
+                <button class="btn conf-start-btn" onclick="startConfusionQuiz()">🔀 取り違えた組み合わせだけで4択</button>
+            </div>`;
+            const cards = list.slice(0, 30).map(c => {
+                const nm = t => escapeHtml(questionTermName(t));
+                // 用語名をタップすると詳細（選択肢専用は詳細なし）
+                const termBtn = t => t.isDistractor ? `<span class="conf-term">${nm(t)}<small class="conf-dummy">選択肢専用</small></span>`
+                    : `<button class="conf-term conf-term-link" onclick="openTermModal(${t.id})">${nm(t)}</button>`;
+                const q = c.q === c.b.id ? c.b : c.a;   // 間違えたときの正解
+                const other = q === c.a ? c.b : c.a;
+                const diff = pairDiffHtml(q, other) || (other.isDistractor && other.diff ? `<div class="qr-diff qr-diff-plain">👉 見分け方：${escapeHtml(other.diff)}</div>` : "");
+                const canQuiz = !(q.isDistractor);
+                return `<div class="conf-card">
+                    <div class="conf-pair">${termBtn(c.a)}<span class="conf-x">⇄</span>${termBtn(c.b)}</div>
+                    <div class="conf-meta">✖ ${c.w}回取り違え${c.s ? `・あと${CONF_CLEAR - c.s}回の正解で克服` : ""}${c.last ? `・最後 ${c.last.slice(5).replace("-", "/")}` : ""}</div>
+                    ${diff}
+                    <div class="qx-actions">
+                        ${canQuiz ? `<button class="qx-btn conf-go" onclick="practicePair('${c.key}')">▶ この2つで4択</button>` : ""}
+                        <button class="qx-btn" onclick="clearConfusion('${c.key}')">克服済みにする</button>
+                    </div>
+                </div>`;
+            }).join("");
+            panel.innerHTML = head + cards;
+        }
+        function clearConfusion(key) {
+            const tbl = confTable();
+            if (tbl[key]) { tbl[key].s = CONF_CLEAR; saveJson(CONFUSION_KEY, confusionData); }
+            renderConfusionPanel();
+            updateStarBadge();
+        }
+        function ensureQuizFormat() {
+            const sel = document.getElementById("format-select");
+            if (!sel.value.startsWith("quiz_") || sel.value === "quiz_scenario") {
+                sel.value = "quiz_summary";
+                try { localStorage.setItem(FORMAT_KEY, sel.value); } catch (e) {}
+            }
+        }
+        function startConfusionQuiz() {
+            if (!activeConfusions().length) return;
+            ensureQuizFormat();
+            document.getElementById("target-select").value = "confused";
+            switchTab("card");
+            currentItem = null; shuffledDeck = []; deckIndex = 0; lastTargetConfig = "";
+            nextCard(false);
+        }
+        function practicePair(key) {
+            const c = activeConfusions().find(x => x.key === key);
+            if (!c) return;
+            let q = c.q === c.b.id ? c.b : c.a;
+            if (q.isDistractor) q = q === c.a ? c.b : c.a;
+            const other = q === c.a ? c.b : c.a;
+            ensureQuizFormat();
+            document.getElementById("target-select").value = "confused";
+            switchTab("card");
+            if (!TERMS_DATA.includes(q)) { currentUnit = "all"; refreshAfterScopeChange(); }
+            currentItem = q;
+            forcedPartnerOnce = other;
+            resyncDeck(getFilteredPool());
+            gradedState = null;
+            renderCurrentCard();
+        }
+
+        // ===================================================================
+        // 🧩 シナリオ問題（本番形式）：要件を読んで、最も合うサービスを選ぶ
+        //   用語データ側：(window.TERM_SCENARIOS ||= {})["試験のkey"] = [
+        //     { "id":1, "answer":正解の用語ID, "options":[ハズレ3つ（用語ID、選択肢専用は "d番号"）],
+        //       "q":"問題文", "why":"正解の理由", "ng":{ "ハズレのID": "選ばない理由", … } }, … ]
+        // ===================================================================
+        const SCENARIO_INDEX = {};
+        (function buildScenarioIndex() {
+            const all = window.TERM_SCENARIOS || {};
+            TERM_BOOK_LIST.forEach(book => {
+                const list = Array.isArray(all[book.key]) ? all[book.key] : [];
+                const offset = Number(book.idOffset) || 0;
+                const idx = {};
+                const resolve = v => {
+                    const m = /^d(\d+)$/.exec(String(v));
+                    return m ? offset + DISTRACTOR_ID_BASE + Number(m[1]) : offset + Number(v);
+                };
+                list.forEach(sc => {
+                    if (!sc || typeof sc.answer !== "number" || !Array.isArray(sc.options) || sc.options.length !== 3) return;
+                    const uid = offset + sc.answer;
+                    if (!findTermById(uid)) return;
+                    const opts = sc.options.map(v => findAnyById(resolve(v)));
+                    if (opts.some(o => !o) || opts.some(o => o.id === uid)) return;
+                    (idx[uid] = idx[uid] || []).push(Object.assign({}, sc, { _opts: opts, _book: book.key }));
+                });
+                SCENARIO_INDEX[book.key] = idx;
+            });
+        })();
+        function getScenarios(item) { return item ? ((SCENARIO_INDEX[item.bookKey] || {})[item.id] || []) : []; }
+        function hasScenario(item) { return getScenarios(item).length > 0; }
+        function scenarioOptKey(o) { return o.isDistractor ? `d${o.localId}` : String(o.localId); }
+        const lastScenarioShown = {};
+        function renderScenario() {
+            const list = getScenarios(currentItem);
+            const qText = document.getElementById("question-text");
+            if (!list.length) { qText.innerHTML = `<div class="empty-scope-msg">この用語にはシナリオ問題がありません。</div>`; quizState = null; return; }
+            let pool = list.length > 1 ? list.filter(sc => sc.id !== lastScenarioShown[currentItem.id]) : list;
+            const sc = pool[Math.floor(Math.random() * pool.length)];
+            lastScenarioShown[currentItem.id] = sc.id;
+            const options = shuffleArray([currentItem, ...sc._opts]);
+            quizState = { options, answered: false, scenario: sc };
+            const marks = ["A", "B", "C", "D"];
+            const body = escapeHtml(sc.q).replace(/\n/g, "<br>");
+            qText.innerHTML = `<div class="quiz-question"><div class="masked-question scenario-text">${body}</div>
+                <div class="quiz-options">${options.map((o, i) =>
+                    `<button class="quiz-option" onclick="answerQuiz(${i})"><span class="quiz-mark">${marks[i]}</span><span class="quiz-opt-label">${escapeHtml(questionTermName(o))}</span></button>`).join("")}
+                </div><div id="quiz-result" class="quiz-result"></div><div id="quiz-review" class="quiz-review" hidden></div></div>`;
         }
 
         // ---------- 詳細画面・回答と解説から「要復習」などを付ける ----------
@@ -5307,6 +5523,11 @@ function generateSmartClozeText(item, targetType) {
             if (!currentItem) { nextCard(false); return; }
             stopContinuousReading();
             stopCardSpeech();
+            if (document.getElementById("format-select").value === "quiz_scenario" && !hasScenario(currentItem)) {
+                lastTargetConfig = "";   // シナリオのある用語で山札を作り直す
+                nextCard(false);
+                return;
+            }
             renderCurrentCard();
         }
         // 出題順の変更：今の問題はそのまま。次の問題から新しい順序で出す
@@ -5352,7 +5573,8 @@ function generateSmartClozeText(item, targetType) {
             let pool = TERMS_DATA;
 
             if (target === "due") {
-                return getDueItems();
+                const due = getDueItems();
+                return document.getElementById("format-select").value === "quiz_scenario" ? due.filter(hasScenario) : due;
             } else if (target === "weak") {
                 pool = TERMS_DATA.filter(item => !masteredIds.has(item.id));
                 if (pool.length === 0) {
@@ -5388,8 +5610,35 @@ function generateSmartClozeText(item, targetType) {
                     document.getElementById("target-select").value = "all";
                     pool = TERMS_DATA;
                 }
+            } else if (target === "confused") {
+                const ids = new Set();
+                activeConfusions().forEach(c => { [c.a, c.b].forEach(t => { if (!t.isDistractor) ids.add(t.id); }); });
+                pool = TERMS_DATA.filter(item => ids.has(item.id));
+                if (pool.length === 0) {
+                    alert("🔀 取り違えた組み合わせはまだありません（4択で間違えると記録されます）。出題対象を『全件』に戻します。");
+                    document.getElementById("target-select").value = "all";
+                    pool = TERMS_DATA;
+                }
             }
 
+            // シナリオ問題：シナリオがある用語だけを出す
+            if (document.getElementById("format-select").value === "quiz_scenario") {
+                const withSc = pool.filter(hasScenario);
+                if (withSc.length === 0) {
+                    const anyInBook = TERMS_DATA.some(hasScenario);
+                    if (!anyInBook) {
+                        alert("🧩 この試験（範囲）には、まだシナリオ問題がありません。出題形式を『7. 4択：2行要約 ➔ 用語』に切り替えます。");
+                        document.getElementById("format-select").value = "quiz_summary";
+                        try { localStorage.setItem(FORMAT_KEY, "quiz_summary"); } catch (e) {}
+                    } else {
+                        alert("🧩 選んだ出題対象には、シナリオ問題のある用語がありません。出題対象を『全件』に戻します。");
+                        document.getElementById("target-select").value = "all";
+                        return TERMS_DATA.filter(hasScenario);
+                    }
+                } else {
+                    pool = withSc;
+                }
+            }
             return pool;
         }
 
@@ -5496,6 +5745,12 @@ function generateSmartClozeText(item, targetType) {
                 renderQuiz(format);
                 ansMainText.innerHTML = escapeHtml(currentItem.term)
                     + (format === "quiz_summary1" ? `<div class="ans-sub-summary">${richText(currentItem.summary, true)}</div>` : "");
+                ansTitle.innerText = "💡 正解（用語）& 詳細解説";
+                ansMask.innerText = "👆 選択肢を選ぶと、正解と詳細解説が表示されます";
+            } else if (format === "quiz_scenario") {
+                qLabel.innerText = "🧩 シナリオ：要件に最も合うものはどれ？";
+                renderScenario();
+                ansMainText.innerHTML = escapeHtml(currentItem.term);
                 ansTitle.innerText = "💡 正解（用語）& 詳細解説";
                 ansMask.innerText = "👆 選択肢を選ぶと、正解と詳細解説が表示されます";
             } else if (format === "term_details_blank") {
@@ -6023,11 +6278,18 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                 document.getElementById("sub-tab-fuzzy").classList.add("active");
             } else if (subTabName === 'mastered') {
                 document.getElementById("sub-tab-mastered").classList.add("active");
+            } else if (subTabName === 'confusion') {
+                document.getElementById("sub-tab-confusion").classList.add("active");
             }
             renderReviewTable();
         }
 
         function renderReviewTable() {
+    const isConf = currentReviewSubTab === "confusion";
+    const confPanel = document.getElementById("confusion-panel");
+    if (confPanel) confPanel.hidden = !isConf;
+    ["review-audio-panel", "review-table-wrapper"].forEach(id => { const el = document.getElementById(id); if (el) { el.hidden = isConf; el.style.display = isConf ? "none" : ""; } });
+    if (isConf) { renderConfusionPanel(); return; }
     const tbody = document.getElementById("review-table-body");
     if (!tbody) return;
     tbody.innerHTML = "";
@@ -6156,6 +6418,7 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                 customDistractors: loadCustomDistractors(),
                 aiSettings: aiSettings,
                 motivation: { settings: motivationSettings, adaptive: adaptiveData, reward: rewardData },
+                confusion: confusionData,
                 exportDate: new Date().toISOString()
             };
             return exportObj;
@@ -6292,6 +6555,10 @@ function openTermModal(id, fromRelated = false, isBack = false) {
                     } else if (typeof imported.lastDate === "string" && typeof imported.streakDays === "number" && imported.streakDays > 0) {
                         lastStudyDate = imported.lastDate;   // 古い形式のバックアップ
                         localStorage.setItem(LAST_STUDY_KEY, lastStudyDate);
+                    }
+                    if (imported.confusion && typeof imported.confusion === "object") {
+                        confusionData = imported.confusion;
+                        saveJson(CONFUSION_KEY, confusionData);
                     }
                     if (typeof imported.todayCount === "number") {
                         todayCount = imported.todayCount;
